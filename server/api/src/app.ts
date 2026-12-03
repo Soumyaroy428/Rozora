@@ -10,7 +10,10 @@ import { AppError } from './lib/errors.js';
 import { sendError } from './lib/response.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
+import { registerKycRoutes } from './routes/kyc.js';
 import { registerProtectedRoutes } from './routes/me.js';
+import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
+import { KycService } from './services/kyc-service.js';
 import {
   DevSandboxOtpProvider,
   Msg91OtpProvider,
@@ -25,6 +28,7 @@ export interface BuildAppOptions {
   redis?: Redis;
   healthDeps?: HealthDeps;
   otpProvider?: OtpProvider;
+  kycProvider?: KycProviderAdapter;
   sessionService?: SessionService;
   logger?: boolean;
 }
@@ -126,8 +130,10 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     ));
 
   const otpService = new OtpService(prisma, redis, otpProvider);
+  const kycService = new KycService(prisma, options.kycProvider ?? new SandboxKycProvider());
   registerAuthRoutes(app, otpService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
+  registerKycRoutes(app, kycService, sessionService);
 
   app.addHook('onClose', async () => {
     if (ownsPrisma) {

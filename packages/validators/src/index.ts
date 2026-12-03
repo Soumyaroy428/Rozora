@@ -27,6 +27,23 @@ export const refreshTokenSchema = z.object({
 
 export const logoutSchema = refreshTokenSchema;
 
+export const aadhaarOkycVerifySchema = z.object({
+  referenceId: z.string().min(6).max(128),
+  fullName: z.string().min(2).max(120),
+  dobYear: z.number().int().min(1940).max(2020),
+});
+
+export const panVerifySchema = z.object({
+  pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
+});
+
+export const upiPennyDropSchema = z.object({
+  upiVpa: z
+    .string()
+    .regex(/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/, 'Invalid UPI VPA format')
+    .max(100),
+});
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
