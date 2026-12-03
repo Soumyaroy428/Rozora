@@ -16,6 +16,7 @@ import {
   type OtpProvider,
 } from './services/otp-provider.js';
 import { OtpService } from './services/otp-service.js';
+import { SessionService } from './services/session-service.js';
 
 export interface BuildAppOptions {
   env: ApiEnv;
@@ -23,6 +24,7 @@ export interface BuildAppOptions {
   redis?: Redis;
   healthDeps?: HealthDeps;
   otpProvider?: OtpProvider;
+  sessionService?: SessionService;
   logger?: boolean;
 }
 
@@ -30,6 +32,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   app: FastifyInstance;
   prisma: PrismaClient;
   redis: Redis;
+  sessionService: SessionService;
 }> {
   const { env } = options;
   const ownsPrisma = !options.prisma;
@@ -111,8 +114,18 @@ export async function buildApp(options: BuildAppOptions): Promise<{
       ? new Msg91OtpProvider(env.MSG91_AUTH_KEY, env.MSG91_OTP_TEMPLATE_ID)
       : new DevSandboxOtpProvider());
 
+  const sessionService =
+    options.sessionService ??
+    (await SessionService.create(
+      prisma,
+      redis,
+      env.JWT_PRIVATE_KEY,
+      env.JWT_PUBLIC_KEY,
+      env.NODE_ENV,
+    ));
+
   const otpService = new OtpService(prisma, redis, otpProvider);
-  registerAuthRoutes(app, otpService);
+  registerAuthRoutes(app, otpService, sessionService);
 
   app.addHook('onClose', async () => {
     if (ownsPrisma) {
@@ -123,5 +136,5 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     }
   });
 
-  return { app, prisma, redis };
+  return { app, prisma, redis, sessionService };
 }

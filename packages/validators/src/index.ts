@@ -21,8 +21,15 @@ export const otpVerifySchema = z.object({
   otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
 });
 
+export const refreshTokenSchema = z.object({
+  refreshToken: z.string().min(20, 'Invalid refresh token format'),
+});
+
+export const logoutSchema = refreshTokenSchema;
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
+export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
 
 /** Standard Rozora API response envelope schema. */
 export const apiEnvelopeSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
