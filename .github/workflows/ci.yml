@@ -31,6 +31,9 @@ jobs:
       - name: Install dependencies
         run: pnpm install --frozen-lockfile
 
+      - name: Generate Prisma Client
+        run: pnpm --filter @rozora/db db:generate
+
       - name: Check formatting
         run: pnpm format:check
 

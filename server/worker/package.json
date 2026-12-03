@@ -7,5 +7,13 @@
     "dev": "echo \"worker dev ready in CP-19\"",
     "build": "tsc",
     "typecheck": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@rozora/db": "workspace:^",
+    "bullmq": "6.7.12",
+    "ioredis": "^6.1.1"
+  },
+  "devDependencies": {
+    "tsx": "^4.23.15"
   }
 }
