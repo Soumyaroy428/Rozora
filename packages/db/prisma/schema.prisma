@@ -1,0 +1,335 @@
+generator client {
+  provider = "prisma-client-js"
+}
+
+datasource db {
+  provider = "postgresql"
+}
+
+enum UserRole {
+  WORKER
+  EMPLOYER
+  ADMIN
+}
+
+enum KycStatus {
+  PENDING
+  VERIFIED
+  REJECTED
+}
+
+enum ShiftStatus {
+  OPEN
+  FILLED
+  IN_PROGRESS
+  COMPLETED
+  CANCELLED
+}
+
+enum BookingStatus {
+  CONFIRMED
+  STANDBY
+  CHECKED_IN
+  COMPLETED
+  NO_SHOW
+  CANCELLED
+  DISPUTED
+}
+
+enum AccountType {
+  EMPLOYER_WALLET
+  ESCROW_HOLD
+  WORKER_PAYABLE
+  PLATFORM_REVENUE
+  GST_PAYABLE
+  BANK_SETTLEMENT
+}
+
+enum ReferenceType {
+  WALLET_TOPUP
+  SHIFT_ESCROW
+  SHIFT_SETTLEMENT
+  UPI_PAYOUT
+  REFUND
+}
+
+enum PayoutStatus {
+  PENDING
+  PROCESSING
+  SUCCESS
+  FAILED
+  REVERSED
+}
+
+enum ActorType {
+  ADMIN_USER
+  MCP_AGENT
+  SYSTEM_CRON
+}
+
+enum DisputeStatus {
+  OPEN
+  UNDER_REVIEW
+  RESOLVED
+  REJECTED
+}
+
+enum ReferralStatus {
+  PENDING
+  QUALIFIED
+  PAID
+  EXPIRED
+}
+
+model User {
+  id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  role                 UserRole
+  phone                String    @unique @db.VarChar(15)
+  fullName             String    @map("full_name") @db.VarChar(120)
+  kycStatus            KycStatus @default(PENDING) @map("kyc_status")
+  aadhaarRefHash       String?   @map("aadhaar_ref_hash") @db.VarChar(64)
+  panVerified          Boolean   @default(false) @map("pan_verified")
+  upiVpa               String?   @map("upi_vpa") @db.VarChar(100)
+  eshramUan            String?   @map("eshram_uan") @db.VarChar(20)
+  reliabilityScore     Decimal   @default(5.00) @map("reliability_score") @db.Decimal(3, 2)
+  completedShiftsCount Int       @default(0) @map("completed_shifts_count")
+  suspendedUntil       DateTime? @map("suspended_until") @db.Timestamptz()
+  createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  ownedStores      Store[]                @relation("EmployerStores")
+  favoriteAtStores StoreFavoriteWorker[]  @relation("FavoriteWorker")
+  bookings         ShiftBooking[]         @relation("WorkerBookings")
+  ledgerAccounts   LedgerAccount[]        @relation("AccountOwner")
+  payouts          Payout[]               @relation("WorkerPayouts")
+  timetableBlocks  WorkerTimetableBlock[] @relation("WorkerTimetable")
+  disputesRaised   ShiftDispute[]         @relation("DisputeRaisedBy")
+  disputesResolved ShiftDispute[]         @relation("DisputeResolvedBy")
+  referralsSent    WorkerReferral[]       @relation("ReferrerUser")
+  referralReceived WorkerReferral?        @relation("ReferredUser")
+
+  @@map("users")
+}
+
+model Store {
+  id              String                               @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  employerId      String                               @map("employer_id") @db.Uuid
+  hubSlug         String                               @map("hub_slug") @db.VarChar(50)
+  name            String                               @db.VarChar(150)
+  addressLine     String                               @map("address_line")
+  gstin           String?                              @db.VarChar(15)
+  totpSecret      String                               @map("totp_secret") @db.VarChar(128)
+  location        Unsupported("geography(Point, 4326)")
+  geofenceRadiusM Int                                  @default(100) @map("geofence_radius_m")
+  createdAt       DateTime                             @default(now()) @map("created_at") @db.Timestamptz()
+
+  employer        User                  @relation("EmployerStores", fields: [employerId], references: [id])
+  favoriteWorkers StoreFavoriteWorker[]
+  shifts          Shift[]
+  gstInvoices     GstInvoice[]
+
+  @@index([hubSlug], map: "idx_stores_hub")
+  @@map("stores")
+}
+
+model StoreFavoriteWorker {
+  storeId   String   @map("store_id") @db.Uuid
+  workerId  String   @map("worker_id") @db.Uuid
+  createdAt DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  store  Store @relation(fields: [storeId], references: [id])
+  worker User  @relation("FavoriteWorker", fields: [workerId], references: [id])
+
+  @@id([storeId, workerId])
+  @@map("store_favorite_workers")
+}
+
+model Shift {
+  id                String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId           String      @map("store_id") @db.Uuid
+  title             String      @db.VarChar(120)
+  roleCategory      String      @map("role_category") @db.VarChar(40)
+  minTrustTier      Int         @default(1) @map("min_trust_tier")
+  microSop          Json        @default("[]") @map("micro_sop")
+  startTime         DateTime    @map("start_time") @db.Timestamptz()
+  endTime           DateTime    @map("end_time") @db.Timestamptz()
+  hourlyWagePaise   BigInt      @map("hourly_wage_paise")
+  totalWagePaise    BigInt      @map("total_wage_paise")
+  platformFeePaise  BigInt      @map("platform_fee_paise")
+  gstPaise          BigInt      @map("gst_paise")
+  slotsTotal        Int         @map("slots_total")
+  slotsFilled       Int         @default(0) @map("slots_filled")
+  standbyBonusPaise BigInt      @default(5000) @map("standby_bonus_paise")
+  status            ShiftStatus @default(OPEN)
+  createdAt         DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  store    Store          @relation(fields: [storeId], references: [id])
+  bookings ShiftBooking[]
+
+  @@index([status, startTime], map: "idx_shifts_status_start")
+  @@map("shifts")
+}
+
+model ShiftBooking {
+  id                String                                @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  shiftId           String                                @map("shift_id") @db.Uuid
+  workerId          String                                @map("worker_id") @db.Uuid
+  isStandbyBackfill Boolean                               @default(false) @map("is_standby_backfill")
+  status            BookingStatus                         @default(CONFIRMED)
+  checkInAt         DateTime?                             @map("check_in_at") @db.Timestamptz()
+  checkInLocation   Unsupported("geography(Point, 4326)")? @map("check_in_location")
+  checkInDistanceM  Decimal?                              @map("check_in_distance_m") @db.Decimal(8, 2)
+  checkInSelfieKey  String?                               @map("check_in_selfie_key")
+  checkOutAt        DateTime?                             @map("check_out_at") @db.Timestamptz()
+  checkOutLocation  Unsupported("geography(Point, 4326)")? @map("check_out_location")
+  approvedWagePaise BigInt?                               @map("approved_wage_paise")
+  createdAt         DateTime                              @default(now()) @map("created_at") @db.Timestamptz()
+
+  shift   Shift         @relation(fields: [shiftId], references: [id])
+  worker  User          @relation("WorkerBookings", fields: [workerId], references: [id])
+  payout  Payout?
+  dispute ShiftDispute?
+
+  @@unique([shiftId, workerId])
+  @@index([workerId, status], map: "idx_bookings_worker_status")
+  @@map("shift_bookings")
+}
+
+model LedgerAccount {
+  id           String      @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  ownerId      String?     @map("owner_id") @db.Uuid
+  accountType  AccountType @map("account_type")
+  balancePaise BigInt      @default(0) @map("balance_paise")
+  createdAt    DateTime    @default(now()) @map("created_at") @db.Timestamptz()
+
+  owner   User?         @relation("AccountOwner", fields: [ownerId], references: [id])
+  entries LedgerEntry[]
+
+  @@unique([ownerId, accountType])
+  @@map("ledger_accounts")
+}
+
+model LedgerTransaction {
+  id             String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  idempotencyKey String        @unique @map("idempotency_key") @db.VarChar(128)
+  referenceType  ReferenceType @map("reference_type")
+  referenceId    String        @map("reference_id") @db.Uuid
+  description    String?
+  createdAt      DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+
+  entries LedgerEntry[]
+
+  @@map("ledger_transactions")
+}
+
+model LedgerEntry {
+  id            String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  transactionId String   @map("transaction_id") @db.Uuid
+  accountId     String   @map("account_id") @db.Uuid
+  amountPaise   BigInt   @map("amount_paise")
+  createdAt     DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  transaction LedgerTransaction @relation(fields: [transactionId], references: [id])
+  account     LedgerAccount     @relation(fields: [accountId], references: [id])
+
+  @@index([accountId, createdAt(sort: Desc)], map: "idx_ledger_entries_account")
+  @@map("ledger_entries")
+}
+
+model Payout {
+  id                String       @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String       @unique @map("booking_id") @db.Uuid
+  workerId          String       @map("worker_id") @db.Uuid
+  idempotencyKey    String       @unique @map("idempotency_key") @db.VarChar(128)
+  amountPaise       BigInt       @map("amount_paise")
+  upiVpa            String       @map("upi_vpa") @db.VarChar(100)
+  status            PayoutStatus @default(PENDING)
+  gatewayProvider   String       @default("CASHFREE") @map("gateway_provider") @db.VarChar(20)
+  gatewayTransferId String?      @unique @map("gateway_transfer_id") @db.VarChar(128)
+  utrNumber         String?      @map("utr_number") @db.VarChar(64)
+  failureReason     String?      @map("failure_reason")
+  retryCount        Int          @default(0) @map("retry_count")
+  createdAt         DateTime     @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime     @updatedAt @map("updated_at") @db.Timestamptz()
+
+  booking ShiftBooking @relation(fields: [bookingId], references: [id])
+  worker  User         @relation("WorkerPayouts", fields: [workerId], references: [id])
+
+  @@map("payouts")
+}
+
+model AdminAuditLog {
+  id        String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  actorId   String    @map("actor_id") @db.VarChar(100)
+  actorType ActorType @map("actor_type")
+  action    String    @db.VarChar(80)
+  targetId  String?   @map("target_id") @db.VarChar(100)
+  metadata  Json      @default("{}")
+  createdAt DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+
+  @@map("admin_audit_logs")
+}
+
+model WorkerTimetableBlock {
+  id          String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerId    String   @map("worker_id") @db.Uuid
+  dayOfWeek   Int      @map("day_of_week")
+  startMinute Int      @map("start_minute")
+  endMinute   Int      @map("end_minute")
+  timezone    String   @default("Asia/Kolkata") @db.VarChar(50)
+  createdAt   DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  worker User @relation("WorkerTimetable", fields: [workerId], references: [id])
+
+  @@index([workerId, dayOfWeek], map: "idx_timetable_worker_day")
+  @@map("worker_timetable_blocks")
+}
+
+model ShiftDispute {
+  id                String        @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  bookingId         String        @unique @map("booking_id") @db.Uuid
+  raisedById        String        @map("raised_by_id") @db.Uuid
+  reason            String
+  proposedWagePaise BigInt?       @map("proposed_wage_paise")
+  status            DisputeStatus @default(OPEN)
+  resolvedById      String?       @map("resolved_by_id") @db.Uuid
+  resolutionNote    String?       @map("resolution_note")
+  createdAt         DateTime      @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt         DateTime      @updatedAt @map("updated_at") @db.Timestamptz()
+
+  booking    ShiftBooking @relation(fields: [bookingId], references: [id])
+  raisedBy   User         @relation("DisputeRaisedBy", fields: [raisedById], references: [id])
+  resolvedBy User?        @relation("DisputeResolvedBy", fields: [resolvedById], references: [id])
+
+  @@map("shift_disputes")
+}
+
+model WorkerReferral {
+  id          String         @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  referrerId  String         @map("referrer_id") @db.Uuid
+  referredId  String         @unique @map("referred_id") @db.Uuid
+  bonusPaise  BigInt         @default(5000) @map("bonus_paise")
+  status      ReferralStatus @default(PENDING)
+  qualifiedAt DateTime?      @map("qualified_at") @db.Timestamptz()
+  createdAt   DateTime       @default(now()) @map("created_at") @db.Timestamptz()
+
+  referrer User @relation("ReferrerUser", fields: [referrerId], references: [id])
+  referred User @relation("ReferredUser", fields: [referredId], references: [id])
+
+  @@map("worker_referrals")
+}
+
+model GstInvoice {
+  id               String   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  storeId          String   @map("store_id") @db.Uuid
+  billingMonth     String   @map("billing_month") @db.VarChar(7)
+  platformFeePaise BigInt   @map("platform_fee_paise")
+  gstPaise         BigInt   @map("gst_paise")
+  pdfObjectKey     String   @map("pdf_object_key")
+  createdAt        DateTime @default(now()) @map("created_at") @db.Timestamptz()
+
+  store Store @relation(fields: [storeId], references: [id])
+
+  @@unique([storeId, billingMonth])
+  @@map("gst_invoices")
+}

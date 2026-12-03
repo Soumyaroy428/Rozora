@@ -1,2 +1,14 @@
-/** @rozora/db entrypoint (Prisma schema & LedgerService added in CP-08/CP-16). */
-export const DB_PACKAGE_READY = true;
+import { PrismaClient } from '@prisma/client';
+
+const globalForPrisma = globalThis as unknown as {
+  prisma: PrismaClient | undefined;
+};
+
+/** Shared PrismaClient singleton for Rozora server packages. */
+export const prisma = globalForPrisma.prisma ?? new PrismaClient();
+
+if (process.env.NODE_ENV !== 'production') {
+  globalForPrisma.prisma = prisma;
+}
+
+export * from '@prisma/client';
