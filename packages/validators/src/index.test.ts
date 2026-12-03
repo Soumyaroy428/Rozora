@@ -1,6 +1,6 @@
 import { describe, expect, it } from 'vitest';
 import { z } from 'zod';
-import { apiEnvelopeSchema, paiseSchema } from './index.js';
+import { apiEnvelopeSchema, otpSendSchema, otpVerifySchema, paiseSchema } from './index.js';
 
 describe('@rozora/validators', () => {
   it('accepts non-negative integer paise and rejects floats or negatives', () => {
@@ -20,5 +20,17 @@ describe('@rozora/validators', () => {
     });
     expect(parsed.success).toBe(true);
     expect(parsed.requestId).toBe('req_test_01');
+  });
+
+  it('validates Indian phone numbers and blocks ADMIN in otpSendSchema', () => {
+    expect(otpSendSchema.parse({ phone: '+919876543210', role: 'WORKER' }).role).toBe('WORKER');
+    expect(() => otpSendSchema.parse({ phone: '9876543210', role: 'WORKER' })).toThrow();
+    expect(() => otpSendSchema.parse({ phone: '+919876543210', role: 'ADMIN' })).toThrow();
+  });
+
+  it('validates 6-digit OTP format in otpVerifySchema', () => {
+    expect(otpVerifySchema.parse({ phone: '+919876543210', otp: '123456' }).otp).toBe('123456');
+    expect(() => otpVerifySchema.parse({ phone: '+919876543210', otp: '12345' })).toThrow();
+    expect(() => otpVerifySchema.parse({ phone: '+919876543210', otp: 'abcdef' })).toThrow();
   });
 });

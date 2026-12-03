@@ -8,13 +8,21 @@ import { ZodError } from 'zod';
 import { type ApiEnv } from './config/env.js';
 import { AppError } from './lib/errors.js';
 import { sendError } from './lib/response.js';
+import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
+import {
+  DevSandboxOtpProvider,
+  Msg91OtpProvider,
+  type OtpProvider,
+} from './services/otp-provider.js';
+import { OtpService } from './services/otp-service.js';
 
 export interface BuildAppOptions {
   env: ApiEnv;
   prisma?: PrismaClient;
   redis?: Redis;
   healthDeps?: HealthDeps;
+  otpProvider?: OtpProvider;
   logger?: boolean;
 }
 
@@ -96,6 +104,15 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   };
 
   registerHealthRoutes(app, healthDeps);
+
+  const otpProvider: OtpProvider =
+    options.otpProvider ??
+    (env.NODE_ENV === 'production' && env.MSG91_AUTH_KEY && env.MSG91_OTP_TEMPLATE_ID
+      ? new Msg91OtpProvider(env.MSG91_AUTH_KEY, env.MSG91_OTP_TEMPLATE_ID)
+      : new DevSandboxOtpProvider());
+
+  const otpService = new OtpService(prisma, redis, otpProvider);
+  registerAuthRoutes(app, otpService);
 
   app.addHook('onClose', async () => {
     if (ownsPrisma) {

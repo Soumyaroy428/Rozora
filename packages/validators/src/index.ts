@@ -3,6 +3,27 @@ import { z } from 'zod';
 /** Integer paise currency validator (no floating-point amounts allowed). */
 export const paiseSchema = z.number().int().nonnegative();
 
+/** Indian E.164 mobile number validator (+91 followed by 10 digits starting 6-9). */
+export const indianPhoneSchema = z
+  .string()
+  .regex(/^\+91[6-9]\d{9}$/, 'Phone must be a valid Indian E.164 number (+91XXXXXXXXXX)');
+
+/** Public OTP signup/login roles (ADMIN cannot self-register via OTP). */
+export const publicAuthRoleSchema = z.enum(['WORKER', 'EMPLOYER']);
+
+export const otpSendSchema = z.object({
+  phone: indianPhoneSchema,
+  role: publicAuthRoleSchema.default('WORKER'),
+});
+
+export const otpVerifySchema = z.object({
+  phone: indianPhoneSchema,
+  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
+});
+
+export type OtpSendInput = z.infer<typeof otpSendSchema>;
+export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
+
 /** Standard Rozora API response envelope schema. */
 export const apiEnvelopeSchema = <T extends z.ZodTypeAny>(dataSchema: T) =>
   z.object({
