@@ -48,6 +48,21 @@ export const walletTopupSchema = z.object({
   amountPaise: paiseSchema.min(10_000, 'Minimum top-up is ₹100.00 (10000 paise)'),
 });
 
+export const createStoreSchema = z.object({
+  name: z.string().min(2).max(150),
+  hubSlug: z.string().min(2).max(50),
+  addressLine: z.string().min(5).max(500),
+  gstin: z
+    .string()
+    .regex(/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/, 'Invalid GSTIN format')
+    .optional(),
+  lat: z.number().min(-90).max(90),
+  lng: z.number().min(-180).max(180),
+  geofenceRadiusM: z.number().int().min(30).max(500).default(100),
+});
+
+export const updateStoreSchema = createStoreSchema.partial();
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;
