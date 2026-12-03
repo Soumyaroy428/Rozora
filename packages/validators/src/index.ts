@@ -44,6 +44,10 @@ export const upiPennyDropSchema = z.object({
     .max(100),
 });
 
+export const walletTopupSchema = z.object({
+  amountPaise: paiseSchema.min(10_000, 'Minimum top-up is ₹100.00 (10000 paise)'),
+});
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

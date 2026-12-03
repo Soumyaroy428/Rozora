@@ -174,7 +174,31 @@ export class LedgerService {
       return runInTx(existingTx);
     }
 
-    return this.prisma.$transaction(runInTx);
+    try {
+      return await this.prisma.$transaction(runInTx);
+    } catch (err: unknown) {
+      // Handle concurrent race on identical idempotencyKey (PostgreSQL unique violation P2002)
+      const isUniqueViolation =
+        typeof err === 'object' &&
+        err !== null &&
+        'code' in err &&
+        (err as { code?: string }).code === 'P2002';
+
+      if (isUniqueViolation) {
+        const existing = await this.prisma.ledgerTransaction.findUnique({
+          where: { idempotencyKey: input.idempotencyKey },
+          select: { id: true, idempotencyKey: true },
+        });
+        if (existing) {
+          return {
+            transactionId: existing.id,
+            idempotencyKey: existing.idempotencyKey,
+            idempotentReplay: true,
+          };
+        }
+      }
+      throw err;
+    }
   }
 
   async auditAccount(accountId: string): Promise<{

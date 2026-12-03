@@ -13,7 +13,9 @@ import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
 import { registerKycRoutes } from './routes/kyc.js';
 import { registerProtectedRoutes } from './routes/me.js';
 import { registerWalletRoutes } from './routes/wallet.js';
+import { registerWebhookRoutes } from './routes/webhooks.js';
 import { EscrowService } from './services/escrow-service.js';
+import { PayinService } from './services/payin-service.js';
 import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
 import { KycService } from './services/kyc-service.js';
 import {
@@ -134,10 +136,15 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const otpService = new OtpService(prisma, redis, otpProvider);
   const kycService = new KycService(prisma, options.kycProvider ?? new SandboxKycProvider());
   const escrowService = new EscrowService(prisma);
+  const payinService = new PayinService(prisma);
   registerAuthRoutes(app, otpService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
-  registerWalletRoutes(app, escrowService, sessionService);
+  registerWalletRoutes(app, escrowService, payinService, sessionService);
+  registerWebhookRoutes(app, payinService, {
+    cashfreeWebhookSecret: env.CASHFREE_WEBHOOK_SECRET ?? 'whsec_test_cashfree_secret',
+    razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET ?? 'whsec_test_razorpay_secret',
+  });
 
   app.addHook('onClose', async () => {
     if (ownsPrisma) {
