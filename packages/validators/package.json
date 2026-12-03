@@ -2,9 +2,15 @@
   "name": "@rozora/validators",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "echo \"validators build placeholder\"",
-    "lint": "echo \"validators lint placeholder\"",
-    "typecheck": "echo \"validators typecheck placeholder\""
+    "build": "tsc",
+    "typecheck": "tsc --noEmit",
+    "test:unit": "vitest run"
+  },
+  "dependencies": {
+    "zod": "4.6.7"
   }
 }

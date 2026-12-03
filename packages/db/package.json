@@ -2,9 +2,11 @@
   "name": "@rozora/db",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
+  "main": "./dist/index.js",
+  "types": "./dist/index.d.ts",
   "scripts": {
-    "build": "echo \"db build placeholder\"",
-    "lint": "echo \"db lint placeholder\"",
-    "typecheck": "echo \"db typecheck placeholder\""
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   }
 }

@@ -2,10 +2,10 @@
   "name": "@rozora/worker",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "echo \"worker dev placeholder\"",
-    "build": "echo \"worker build placeholder\"",
-    "lint": "echo \"worker lint placeholder\"",
-    "typecheck": "echo \"worker typecheck placeholder\""
+    "dev": "echo \"worker dev ready in CP-19\"",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   }
 }

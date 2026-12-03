@@ -2,10 +2,10 @@
   "name": "@rozora/worker-mobile",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "echo \"worker-mobile dev placeholder\"",
-    "build": "echo \"worker-mobile build placeholder\"",
-    "lint": "echo \"worker-mobile lint placeholder\"",
-    "typecheck": "echo \"worker-mobile typecheck placeholder\""
+    "dev": "echo \"worker-mobile dev ready in CP-28\"",
+    "build": "tsc --noEmit",
+    "typecheck": "tsc --noEmit"
   }
 }

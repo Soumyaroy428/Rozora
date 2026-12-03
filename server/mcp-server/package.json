@@ -2,10 +2,10 @@
   "name": "@rozora/mcp-server",
   "version": "0.1.0",
   "private": true,
+  "type": "module",
   "scripts": {
-    "dev": "echo \"mcp-server dev placeholder\"",
-    "build": "echo \"mcp-server build placeholder\"",
-    "lint": "echo \"mcp-server lint placeholder\"",
-    "typecheck": "echo \"mcp-server typecheck placeholder\""
+    "dev": "echo \"mcp-server dev ready in CP-35\"",
+    "build": "tsc",
+    "typecheck": "tsc --noEmit"
   }
 }
