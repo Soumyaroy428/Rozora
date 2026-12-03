@@ -10,6 +10,7 @@ import { AppError } from './lib/errors.js';
 import { sendError } from './lib/response.js';
 import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
+import { registerProtectedRoutes } from './routes/me.js';
 import {
   DevSandboxOtpProvider,
   Msg91OtpProvider,
@@ -126,6 +127,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
 
   const otpService = new OtpService(prisma, redis, otpProvider);
   registerAuthRoutes(app, otpService, sessionService);
+  registerProtectedRoutes(app, prisma, sessionService);
 
   app.addHook('onClose', async () => {
     if (ownsPrisma) {
