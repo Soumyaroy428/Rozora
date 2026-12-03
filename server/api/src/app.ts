@@ -1,0 +1,110 @@
+import { randomUUID } from 'node:crypto';
+import cors from '@fastify/cors';
+import helmet from '@fastify/helmet';
+import { createPrismaClient, type PrismaClient } from '@rozora/db';
+import Fastify, { type FastifyInstance } from 'fastify';
+import { Redis } from 'ioredis';
+import { ZodError } from 'zod';
+import { type ApiEnv } from './config/env.js';
+import { AppError } from './lib/errors.js';
+import { sendError } from './lib/response.js';
+import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
+
+export interface BuildAppOptions {
+  env: ApiEnv;
+  prisma?: PrismaClient;
+  redis?: Redis;
+  healthDeps?: HealthDeps;
+  logger?: boolean;
+}
+
+export async function buildApp(options: BuildAppOptions): Promise<{
+  app: FastifyInstance;
+  prisma: PrismaClient;
+  redis: Redis;
+}> {
+  const { env } = options;
+  const ownsPrisma = !options.prisma;
+  const ownsRedis = !options.redis;
+
+  const prisma = options.prisma ?? createPrismaClient(env.DATABASE_URL);
+  const redis = options.redis ?? new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
+
+  const app = Fastify({
+    logger:
+      options.logger === false
+        ? false
+        : {
+            level: env.NODE_ENV === 'production' ? 'info' : 'debug',
+            redact: ['req.headers.authorization'],
+          },
+    genReqId: (req) => {
+      const incoming = req.headers['x-request-id'];
+      if (typeof incoming === 'string' && incoming.trim().length > 0) {
+        return incoming.trim();
+      }
+      return `req_${randomUUID().replace(/-/g, '')}`;
+    },
+  });
+
+  app.addHook('onSend', async (req, reply) => {
+    reply.header('x-request-id', String(req.id));
+  });
+
+  await app.register(helmet);
+
+  const allowedOrigins = env.SOCKET_CORS_ORIGINS.split(',')
+    .map((origin) => origin.trim())
+    .filter(Boolean);
+
+  await app.register(cors, {
+    origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+    credentials: true,
+  });
+
+  app.setNotFoundHandler((req, reply) => {
+    return sendError(req, reply, 404, 'NOT_FOUND', `Route ${req.method} ${req.url} not found`);
+  });
+
+  app.setErrorHandler((err, req, reply) => {
+    if (err instanceof ZodError) {
+      const summary = err.issues.map((i) => `${i.path.join('.')}: ${i.message}`).join('; ');
+      return sendError(req, reply, 400, 'VALIDATION_ERROR', summary);
+    }
+
+    if (err instanceof AppError) {
+      return sendError(req, reply, err.statusCode, err.code, err.message);
+    }
+
+    req.log.error({ err, requestId: req.id }, 'Unhandled API error');
+    const message =
+      env.NODE_ENV === 'production'
+        ? 'Internal server error'
+        : err instanceof Error
+          ? err.message
+          : 'Internal server error';
+    return sendError(req, reply, 500, 'INTERNAL_SERVER_ERROR', message);
+  });
+
+  const healthDeps: HealthDeps = options.healthDeps ?? {
+    checkPostgres: async () => {
+      await prisma.$queryRaw`SELECT 1`;
+    },
+    checkRedis: async () => {
+      await redis.ping();
+    },
+  };
+
+  registerHealthRoutes(app, healthDeps);
+
+  app.addHook('onClose', async () => {
+    if (ownsPrisma) {
+      await prisma.$disconnect();
+    }
+    if (ownsRedis) {
+      redis.disconnect();
+    }
+  });
+
+  return { app, prisma, redis };
+}

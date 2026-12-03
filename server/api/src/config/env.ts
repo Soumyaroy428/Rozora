@@ -1,0 +1,28 @@
+import { existsSync } from 'node:fs';
+import { resolve } from 'node:path';
+import { z } from 'zod';
+
+const envSchema = z.object({
+  NODE_ENV: z.enum(['development', 'test', 'production']).default('development'),
+  PORT: z.coerce.number().int().min(1).max(65535).default(4000),
+  DATABASE_URL: z.string().min(1, 'DATABASE_URL is required'),
+  REDIS_URL: z.string().min(1, 'REDIS_URL is required'),
+  SOCKET_CORS_ORIGINS: z.string().default('http://localhost:3000,http://localhost:3001'),
+});
+
+export type ApiEnv = z.infer<typeof envSchema>;
+
+export function loadEnv(overrides?: Partial<Record<string, string>>): ApiEnv {
+  const rootEnvPath = resolve(process.cwd(), '../../.env');
+  if (process.env.NODE_ENV !== 'production' && existsSync(rootEnvPath)) {
+    process.loadEnvFile(rootEnvPath);
+  }
+
+  const raw = { ...process.env, ...overrides };
+  const parsed = envSchema.safeParse(raw);
+  if (!parsed.success) {
+    const missingKeys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
+    throw new Error(`Invalid environment configuration for: ${missingKeys}`);
+  }
+  return parsed.data;
+}
