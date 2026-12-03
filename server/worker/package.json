@@ -1,0 +1,11 @@
+{
+  "name": "@rozora/worker",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"worker dev placeholder\"",
+    "build": "echo \"worker build placeholder\"",
+    "lint": "echo \"worker lint placeholder\"",
+    "typecheck": "echo \"worker typecheck placeholder\""
+  }
+}

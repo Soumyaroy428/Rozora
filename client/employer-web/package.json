@@ -1,0 +1,11 @@
+{
+  "name": "@rozora/employer-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"employer-web dev placeholder\"",
+    "build": "echo \"employer-web build placeholder\"",
+    "lint": "echo \"employer-web lint placeholder\"",
+    "typecheck": "echo \"employer-web typecheck placeholder\""
+  }
+}

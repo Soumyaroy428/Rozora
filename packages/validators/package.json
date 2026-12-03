@@ -1,0 +1,10 @@
+{
+  "name": "@rozora/validators",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "build": "echo \"validators build placeholder\"",
+    "lint": "echo \"validators lint placeholder\"",
+    "typecheck": "echo \"validators typecheck placeholder\""
+  }
+}

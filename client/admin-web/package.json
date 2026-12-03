@@ -1,0 +1,11 @@
+{
+  "name": "@rozora/admin-web",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"admin-web dev placeholder\"",
+    "build": "echo \"admin-web build placeholder\"",
+    "lint": "echo \"admin-web lint placeholder\"",
+    "typecheck": "echo \"admin-web typecheck placeholder\""
+  }
+}

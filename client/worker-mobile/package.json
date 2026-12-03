@@ -1,0 +1,11 @@
+{
+  "name": "@rozora/worker-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "scripts": {
+    "dev": "echo \"worker-mobile dev placeholder\"",
+    "build": "echo \"worker-mobile build placeholder\"",
+    "lint": "echo \"worker-mobile lint placeholder\"",
+    "typecheck": "echo \"worker-mobile typecheck placeholder\""
+  }
+}
