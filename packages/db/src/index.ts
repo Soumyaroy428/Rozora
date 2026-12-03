@@ -26,3 +26,4 @@ if (process.env.NODE_ENV !== 'production') {
 
 export * from '@prisma/client';
 export * from './fixtures.js';
+export * from './ledger-service.js';
