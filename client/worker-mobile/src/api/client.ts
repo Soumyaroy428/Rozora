@@ -44,6 +44,22 @@ export interface BookingSummary {
   shift?: ShiftSummary;
 }
 
+export interface PayoutSummary {
+  id: string;
+  amountPaise: number;
+  status: string;
+  utr: string | null;
+  createdAt: string;
+}
+
+export interface NotificationItem {
+  id: string;
+  title: string;
+  body: string;
+  read: boolean;
+  createdAt: string;
+}
+
 export class RozoraApiClient {
   private accessToken: string | null = null;
 
@@ -100,6 +116,38 @@ export class RozoraApiClient {
 
   async cancelBooking(bookingId: string): Promise<{ booking: BookingSummary }> {
     return this.request(`/api/v1/bookings/${bookingId}/cancel`, { method: 'POST' });
+  }
+
+  async requestSelfieUploadUrl(
+    bookingId: string,
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp' = 'image/jpeg',
+  ): Promise<{ objectKey: string; url: string; expiresAt: string }> {
+    return this.request('/api/v1/attendance/selfie-upload-url', {
+      method: 'POST',
+      body: JSON.stringify({ bookingId, contentType }),
+    });
+  }
+
+  async checkIn(
+    bookingId: string,
+    payload: { qrToken: string; lat: number; lng: number; selfieObjectKey: string },
+  ): Promise<{ booking: BookingSummary }> {
+    return this.request(`/api/v1/bookings/${bookingId}/check-in`, {
+      method: 'POST',
+      body: JSON.stringify(payload),
+    });
+  }
+
+  async checkOut(bookingId: string): Promise<{ booking: BookingSummary }> {
+    return this.request(`/api/v1/bookings/${bookingId}/check-out`, { method: 'POST' });
+  }
+
+  async listPayouts(): Promise<{ payouts: PayoutSummary[] }> {
+    return this.request('/api/v1/worker/payouts', { method: 'GET' });
+  }
+
+  async listNotifications(): Promise<{ notifications: NotificationItem[] }> {
+    return this.request('/api/v1/notifications', { method: 'GET' });
   }
 
   private async request<T>(path: string, init: RequestInit): Promise<T> {
