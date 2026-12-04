@@ -10,6 +10,7 @@ import { AppError } from './lib/errors.js';
 import { sendError } from './lib/response.js';
 import { BookingService } from './services/booking-service.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerAttendanceRoutes } from './routes/attendance.js';
 import { registerBookingRoutes } from './routes/bookings.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
 import { registerKycRoutes } from './routes/kyc.js';
@@ -34,6 +35,7 @@ import { OtpService } from './services/otp-service.js';
 import { SessionService } from './services/session-service.js';
 import { ShiftService } from './services/shift-service.js';
 import { StoreService } from './services/store-service.js';
+import { StorageService } from './services/storage-service.js';
 
 export interface BuildAppOptions {
   env: ApiEnv;
@@ -152,7 +154,9 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const shiftService = new ShiftService(prisma);
   const discoveryService = new DiscoveryService(prisma);
   const bookingService = new BookingService(prisma, redis);
+  const storageService = new StorageService();
   registerAuthRoutes(app, otpService, sessionService);
+  registerAttendanceRoutes(app, storageService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
