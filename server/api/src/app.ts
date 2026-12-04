@@ -22,6 +22,7 @@ import { EscrowService } from './services/escrow-service.js';
 import { DiscoveryService } from './services/discovery-service.js';
 import { PayinService } from './services/payin-service.js';
 import { PayoutService } from './services/payout-service.js';
+import { QrService } from './services/qr-service.js';
 import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
 import { KycService } from './services/kyc-service.js';
 import {
@@ -147,6 +148,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const payinService = new PayinService(prisma);
   const payoutService = new PayoutService(prisma, redis);
   const storeService = new StoreService(prisma);
+  const qrService = new QrService(prisma, redis);
   const shiftService = new ShiftService(prisma);
   const discoveryService = new DiscoveryService(prisma);
   const bookingService = new BookingService(prisma, redis);
@@ -154,7 +156,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
-  registerStoreRoutes(app, storeService, sessionService);
+  registerStoreRoutes(app, storeService, qrService, sessionService);
   registerShiftRoutes(app, shiftService, discoveryService, sessionService);
   registerBookingRoutes(app, bookingService, sessionService);
   registerWebhookRoutes(app, payinService, payoutService, {
