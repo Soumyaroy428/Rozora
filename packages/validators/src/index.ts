@@ -63,6 +63,23 @@ export const createStoreSchema = z.object({
 
 export const updateStoreSchema = createStoreSchema.partial();
 
+export const createShiftSchema = z.object({
+  storeId: z.string().uuid(),
+  title: z.string().min(3).max(120),
+  roleCategory: z.string().min(2).max(40),
+  minTrustTier: z.number().int().min(1).max(2).default(1),
+  microSop: z.array(z.string().min(1).max(200)).max(10).default([]),
+  startTime: z.string().datetime(),
+  endTime: z.string().datetime(),
+  hourlyWagePaise: z.number().int().positive(),
+  slotsTotal: z.number().int().min(1).max(50),
+});
+
+export const updateShiftSchema = z.object({
+  title: z.string().min(3).max(120).optional(),
+  microSop: z.array(z.string().min(1).max(200)).max(10).optional(),
+});
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

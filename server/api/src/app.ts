@@ -12,6 +12,7 @@ import { registerAuthRoutes } from './routes/auth.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
 import { registerKycRoutes } from './routes/kyc.js';
 import { registerProtectedRoutes } from './routes/me.js';
+import { registerShiftRoutes } from './routes/shifts.js';
 import { registerStoreRoutes } from './routes/stores.js';
 import { registerWalletRoutes } from './routes/wallet.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
@@ -27,6 +28,7 @@ import {
 } from './services/otp-provider.js';
 import { OtpService } from './services/otp-service.js';
 import { SessionService } from './services/session-service.js';
+import { ShiftService } from './services/shift-service.js';
 import { StoreService } from './services/store-service.js';
 
 export interface BuildAppOptions {
@@ -142,11 +144,13 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const payinService = new PayinService(prisma);
   const payoutService = new PayoutService(prisma, redis);
   const storeService = new StoreService(prisma);
+  const shiftService = new ShiftService(prisma);
   registerAuthRoutes(app, otpService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
   registerStoreRoutes(app, storeService, sessionService);
+  registerShiftRoutes(app, shiftService, sessionService);
   registerWebhookRoutes(app, payinService, payoutService, {
     cashfreeWebhookSecret: env.CASHFREE_WEBHOOK_SECRET ?? 'whsec_test_cashfree_secret',
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET ?? 'whsec_test_razorpay_secret',
