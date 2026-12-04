@@ -36,6 +36,14 @@ export interface ShiftSummary {
   endAt: string;
 }
 
+export interface BookingSummary {
+  id: string;
+  shiftId: string;
+  status: string;
+  createdAt: string;
+  shift?: ShiftSummary;
+}
+
 export class RozoraApiClient {
   private accessToken: string | null = null;
 
@@ -82,8 +90,16 @@ export class RozoraApiClient {
     return this.request(`/api/v1/shifts/discover?${query.toString()}`, { method: 'GET' });
   }
 
-  async claimShift(shiftId: string): Promise<{ booking: { id: string; status: string } }> {
+  async claimShift(shiftId: string): Promise<{ booking: BookingSummary }> {
     return this.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
+  }
+
+  async listBookings(): Promise<{ bookings: BookingSummary[] }> {
+    return this.request('/api/v1/bookings', { method: 'GET' });
+  }
+
+  async cancelBooking(bookingId: string): Promise<{ booking: BookingSummary }> {
+    return this.request(`/api/v1/bookings/${bookingId}/cancel`, { method: 'POST' });
   }
 
   private async request<T>(path: string, init: RequestInit): Promise<T> {
