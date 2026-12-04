@@ -13,6 +13,32 @@ jobs:
   validate:
     name: Lint, Typecheck, Unit Test & Build
     runs-on: ubuntu-latest
+    services:
+      postgres:
+        image: postgis/postgis:16-3.4
+        env:
+          POSTGRES_USER: rozora
+          POSTGRES_PASSWORD: rozora_dev_password
+          POSTGRES_DB: rozora_db
+        ports:
+          - 5432:5432
+        options: >-
+          --health-cmd pg_isready
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+      redis:
+        image: redis:7-alpine
+        ports:
+          - 6379:6379
+        options: >-
+          --health-cmd "redis-cli ping"
+          --health-interval 10s
+          --health-timeout 5s
+          --health-retries 5
+    env:
+      DATABASE_URL: postgresql://rozora:rozora_dev_password@localhost:5432/rozora_db?schema=public
+      REDIS_URL: redis://localhost:6379
     steps:
       - name: Checkout repository
         uses: actions/checkout@v4
@@ -42,6 +68,11 @@ jobs:
 
       - name: Typecheck
         run: pnpm typecheck
+
+      - name: Migrate and seed test database
+        run: |
+          pnpm --filter @rozora/db exec prisma migrate deploy
+          pnpm --filter @rozora/db exec tsx prisma/seed.ts
 
       - name: Unit tests
         run: pnpm test:unit
