@@ -46,12 +46,6 @@ describe('CP-27 Attendance Check-In, Check-Out, Disputes & Reliability', () => {
   });
 
   it('completes check-in -> check-out lifecycle and increments worker reliabilityScore', async () => {
-    const workerToken = await ctx.sessionService.signAccessToken({
-      id: DEV_FIXTURE_IDS.workerUserId,
-      role: 'WORKER',
-      kycStatus: 'VERIFIED',
-    });
-
     const store = await ctx.prisma.store.findUniqueOrThrow({
       where: { id: DEV_FIXTURE_IDS.sectorVStoreId },
       select: { totpSecret: true },
@@ -101,17 +95,6 @@ describe('CP-27 Attendance Check-In, Check-Out, Disputes & Reliability', () => {
   });
 
   it('opens a dispute and allows admin to resolve it with reliability penalty', async () => {
-    const employerToken = await ctx.sessionService.signAccessToken({
-      id: DEV_FIXTURE_IDS.employerUserId,
-      role: 'EMPLOYER',
-      kycStatus: 'VERIFIED',
-    });
-    const adminToken = await ctx.sessionService.signAccessToken({
-      id: DEV_FIXTURE_IDS.adminUserId,
-      role: 'ADMIN',
-      kycStatus: 'VERIFIED',
-    });
-
     const booking = await ctx.prisma.shiftBooking.create({
       data: {
         shiftId: DEV_FIXTURE_IDS.openShiftId,
@@ -132,10 +115,14 @@ describe('CP-27 Attendance Check-In, Check-Out, Disputes & Reliability', () => {
     );
     const disputeId = dispute.id;
 
-    const resolved = await attendanceService.resolveDispute(DEV_FIXTURE_IDS.adminUserId, disputeId, {
-      resolution: 'RESOLVED',
-      penaltyPoints: 0.2,
-    });
+    const resolved = await attendanceService.resolveDispute(
+      DEV_FIXTURE_IDS.adminUserId,
+      disputeId,
+      {
+        resolution: 'RESOLVED',
+        penaltyPoints: 0.2,
+      },
+    );
     expect(resolved.status).toBe('RESOLVED');
 
     await ctx.prisma.shiftDispute.delete({ where: { id: disputeId } });

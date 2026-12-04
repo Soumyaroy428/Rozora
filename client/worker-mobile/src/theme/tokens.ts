@@ -1,0 +1,53 @@
+export const workerMobileTheme = {
+  colors: {
+    light: {
+      canvas: 'oklch(98.5% 0.004 240)',
+      surface: 'oklch(100% 0 0)',
+      surfaceMuted: 'oklch(95.5% 0.006 240)',
+      border: 'oklch(89% 0.008 240)',
+      textPrimary: 'oklch(18% 0.012 240)',
+      textMuted: 'oklch(48% 0.01 240)',
+      accent: 'oklch(54% 0.18 155)',
+      accentText: 'oklch(99% 0.002 155)',
+      danger: 'oklch(55% 0.2 25)',
+      warning: 'oklch(72% 0.16 75)',
+    },
+    dark: {
+      canvas: 'oklch(14% 0.008 240)',
+      surface: 'oklch(19% 0.01 240)',
+      surfaceMuted: 'oklch(24% 0.01 240)',
+      border: 'oklch(30% 0.01 240)',
+      textPrimary: 'oklch(96% 0.004 240)',
+      textMuted: 'oklch(70% 0.008 240)',
+      accent: 'oklch(66% 0.17 155)',
+      accentText: 'oklch(14% 0.01 155)',
+      danger: 'oklch(65% 0.19 25)',
+      warning: 'oklch(78% 0.15 75)',
+    },
+  },
+  spacing: {
+    xs: 4,
+    sm: 8,
+    md: 16,
+    lg: 24,
+    xl: 32,
+  },
+  radii: {
+    sm: 6,
+    md: 10,
+    lg: 14,
+    full: 9999,
+  },
+  typography: {
+    fontFamilyDisplay: 'Plus Jakarta Sans, system-ui, sans-serif',
+    fontFamilyBody: 'DM Sans, system-ui, sans-serif',
+    fontFamilyMono: 'JetBrains Mono, monospace',
+    sizes: {
+      xs: 12,
+      sm: 14,
+      md: 16,
+      lg: 20,
+      xl: 26,
+    },
+  },
+} as const;
