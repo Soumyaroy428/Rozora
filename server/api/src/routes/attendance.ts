@@ -2,6 +2,7 @@ import { type FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sendSuccess } from '../lib/response.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { type AttendanceService } from '../services/attendance-service.js';
 import { type SessionService } from '../services/session-service.js';
 import { type StorageService } from '../services/storage-service.js';
 
@@ -17,6 +18,7 @@ const readUrlQuerySchema = z.object({
 export function registerAttendanceRoutes(
   app: FastifyInstance,
   storageService: StorageService,
+  _attendanceService: AttendanceService,
   sessionService: SessionService,
 ): void {
   const workerOnly = [authenticate(sessionService), requireRole('WORKER')];

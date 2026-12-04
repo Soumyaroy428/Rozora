@@ -20,6 +20,7 @@ import { registerStoreRoutes } from './routes/stores.js';
 import { registerWalletRoutes } from './routes/wallet.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
 import { EscrowService } from './services/escrow-service.js';
+import { GeofenceService } from './services/geofence-service.js';
 import { DiscoveryService } from './services/discovery-service.js';
 import { PayinService } from './services/payin-service.js';
 import { PayoutService } from './services/payout-service.js';
@@ -36,6 +37,7 @@ import { SessionService } from './services/session-service.js';
 import { ShiftService } from './services/shift-service.js';
 import { StoreService } from './services/store-service.js';
 import { StorageService } from './services/storage-service.js';
+import { AttendanceService } from './services/attendance-service.js';
 
 export interface BuildAppOptions {
   env: ApiEnv;
@@ -155,8 +157,10 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const discoveryService = new DiscoveryService(prisma);
   const bookingService = new BookingService(prisma, redis);
   const storageService = new StorageService();
+  const geofenceService = new GeofenceService(prisma);
+  const attendanceService = new AttendanceService(prisma, qrService, geofenceService);
   registerAuthRoutes(app, otpService, sessionService);
-  registerAttendanceRoutes(app, storageService, sessionService);
+  registerAttendanceRoutes(app, storageService, attendanceService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
