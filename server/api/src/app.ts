@@ -17,6 +17,7 @@ import { registerStoreRoutes } from './routes/stores.js';
 import { registerWalletRoutes } from './routes/wallet.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
 import { EscrowService } from './services/escrow-service.js';
+import { DiscoveryService } from './services/discovery-service.js';
 import { PayinService } from './services/payin-service.js';
 import { PayoutService } from './services/payout-service.js';
 import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
@@ -145,12 +146,13 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const payoutService = new PayoutService(prisma, redis);
   const storeService = new StoreService(prisma);
   const shiftService = new ShiftService(prisma);
+  const discoveryService = new DiscoveryService(prisma);
   registerAuthRoutes(app, otpService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
   registerStoreRoutes(app, storeService, sessionService);
-  registerShiftRoutes(app, shiftService, sessionService);
+  registerShiftRoutes(app, shiftService, discoveryService, sessionService);
   registerWebhookRoutes(app, payinService, payoutService, {
     cashfreeWebhookSecret: env.CASHFREE_WEBHOOK_SECRET ?? 'whsec_test_cashfree_secret',
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET ?? 'whsec_test_razorpay_secret',

@@ -80,6 +80,17 @@ export const updateShiftSchema = z.object({
   microSop: z.array(z.string().min(1).max(200)).max(10).optional(),
 });
 
+export const nearbyShiftsQuerySchema = z.object({
+  lat: z.coerce.number().min(-90).max(90),
+  lng: z.coerce.number().min(-180).max(180),
+  radiusKm: z.coerce.number().min(0.5).max(10).default(5),
+  excludeClassConflicts: z
+    .union([z.boolean(), z.enum(['true', 'false'])])
+    .transform((v) => v === true || v === 'true')
+    .default(true),
+  roleCategory: z.string().min(2).max(40).optional(),
+});
+
 export type OtpSendInput = z.infer<typeof otpSendSchema>;
 export type OtpVerifyInput = z.infer<typeof otpVerifySchema>;
 export type RefreshTokenInput = z.infer<typeof refreshTokenSchema>;

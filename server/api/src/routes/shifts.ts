@@ -1,9 +1,10 @@
-import { createShiftSchema, updateShiftSchema } from '@rozora/validators';
+import { createShiftSchema, nearbyShiftsQuerySchema, updateShiftSchema } from '@rozora/validators';
 import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { AppError } from '../lib/errors.js';
 import { sendSuccess } from '../lib/response.js';
 import { authenticate, requireRole } from '../middleware/auth.js';
+import { type DiscoveryService } from '../services/discovery-service.js';
 import { type SessionService } from '../services/session-service.js';
 import { type ShiftService } from '../services/shift-service.js';
 
@@ -14,10 +15,21 @@ const shiftIdParamsSchema = z.object({
 export function registerShiftRoutes(
   app: FastifyInstance,
   shiftService: ShiftService,
+  discoveryService: DiscoveryService,
   sessionService: SessionService,
 ): void {
   const requireAuth = authenticate(sessionService);
   const employerOnly = [requireAuth, requireRole('EMPLOYER')];
+
+  app.get(
+    '/api/v1/shifts/nearby',
+    { preHandler: [requireAuth, requireRole('WORKER')] },
+    async (req, reply) => {
+      const query = nearbyShiftsQuerySchema.parse(req.query);
+      const shifts = await discoveryService.findNearbyShifts(req.user!.sub, query);
+      return sendSuccess(req, reply, { shifts }, 200);
+    },
+  );
 
   app.post('/api/v1/shifts', { preHandler: employerOnly }, async (req, reply) => {
     const idempotencyKey = req.headers['idempotency-key'];
