@@ -8,7 +8,9 @@ import { ZodError } from 'zod';
 import { type ApiEnv } from './config/env.js';
 import { AppError } from './lib/errors.js';
 import { sendError } from './lib/response.js';
+import { BookingService } from './services/booking-service.js';
 import { registerAuthRoutes } from './routes/auth.js';
+import { registerBookingRoutes } from './routes/bookings.js';
 import { registerHealthRoutes, type HealthDeps } from './routes/health.js';
 import { registerKycRoutes } from './routes/kyc.js';
 import { registerProtectedRoutes } from './routes/me.js';
@@ -147,12 +149,14 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const storeService = new StoreService(prisma);
   const shiftService = new ShiftService(prisma);
   const discoveryService = new DiscoveryService(prisma);
+  const bookingService = new BookingService(prisma, redis);
   registerAuthRoutes(app, otpService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
   registerStoreRoutes(app, storeService, sessionService);
   registerShiftRoutes(app, shiftService, discoveryService, sessionService);
+  registerBookingRoutes(app, bookingService, sessionService);
   registerWebhookRoutes(app, payinService, payoutService, {
     cashfreeWebhookSecret: env.CASHFREE_WEBHOOK_SECRET ?? 'whsec_test_cashfree_secret',
     razorpayWebhookSecret: env.RAZORPAY_WEBHOOK_SECRET ?? 'whsec_test_razorpay_secret',
