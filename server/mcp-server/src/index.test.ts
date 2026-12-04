@@ -1,5 +1,5 @@
 import assert from 'node:assert/strict';
-import { RozoraMcpTools } from './index.js';
+import { OpsCopilot, RozoraMcpTools } from './index.js';
 
 async function run(): Promise<void> {
   const logs: Array<{ actorId: string; actorType: string; action: string; targetId?: string }> = [];
@@ -35,6 +35,18 @@ async function run(): Promise<void> {
 
   assert.equal(logs.length, 3);
   assert.ok(logs.every((l) => l.actorType === 'MCP_AGENT'));
+
+  const copilot = new OpsCopilot(tools);
+  const brief = await copilot.generateOpsBrief();
+  assert.equal(brief.openDisputeCount, 1);
+
+  const proposal = copilot.proposeAction({
+    action: 'RESOLVE_DISPUTE',
+    targetId: 'd1',
+    reason: 'Verified check-in logs',
+  });
+  assert.equal(proposal.requiresHumanApproval, true);
+  assert.equal(proposal.approvedByAdminId, null);
 }
 
 void run();
