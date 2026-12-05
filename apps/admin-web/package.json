@@ -4,7 +4,7 @@
   "private": true,
   "scripts": {
     "dev": "next dev -p 3001",
-    "build": "next build",
+    "build": "pnpm --filter @rozora/shared-types --filter @rozora/constants --filter @rozora/validation --filter @rozora/api-client build && next build",
     "start": "next start -p 3001",
     "typecheck": "tsc --noEmit"
   },
