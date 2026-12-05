@@ -12,7 +12,11 @@ const http = new HttpClient(API_BASE);
 interface StoreItem {
   id: string;
   name: string;
+  hubSlug?: string;
   addressLine: string;
+  gstin?: string | null;
+  lat?: number;
+  lng?: number;
   geofenceRadiusM: number;
 }
 
@@ -29,6 +33,11 @@ export default function EmployerStoresPage() {
   const [geofenceRadiusM, setGeofenceRadiusM] = useState(String(DEFAULT_GEOFENCE_RADIUS_M));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [editingId, setEditingId] = useState<string | null>(null);
+  const [editName, setEditName] = useState('');
+  const [editAddress, setEditAddress] = useState('');
+  const [editGstin, setEditGstin] = useState('');
+  const [editRadius, setEditRadius] = useState('');
 
   useEffect(() => {
     const timer = setInterval(() => {
@@ -127,6 +136,62 @@ export default function EmployerStoresPage() {
       setSecondsLeft(QR_TOTP_PERIOD_SECONDS);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch QR seed');
+    }
+  }
+
+  function startEdit(store: StoreItem) {
+    setEditingId(store.id);
+    setEditName(store.name);
+    setEditAddress(store.addressLine);
+    setEditGstin(store.gstin ?? '');
+    setEditRadius(String(store.geofenceRadiusM));
+    setError(null);
+  }
+
+  async function handleUpdateStore(e: React.FormEvent, storeId: string) {
+    e.preventDefault();
+    const trimmedName = editName.trim();
+    const trimmedAddress = editAddress.trim();
+    const trimmedGstin = editGstin.trim().toUpperCase();
+    const parsedRadius = Number(editRadius);
+
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      setError('Store name must be between 2 and 150 characters');
+      return;
+    }
+    if (trimmedAddress.length < 5 || trimmedAddress.length > 500) {
+      setError('Address must be between 5 and 500 characters');
+      return;
+    }
+    if (trimmedGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(trimmedGstin)) {
+      setError('Invalid GSTIN format');
+      return;
+    }
+    if (!Number.isInteger(parsedRadius) || parsedRadius < 30 || parsedRadius > 500) {
+      setError('Geofence radius must be an integer between 30 and 500 meters');
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    try {
+      const payload: Record<string, unknown> = {
+        name: trimmedName,
+        addressLine: trimmedAddress,
+        geofenceRadiusM: parsedRadius,
+      };
+      if (trimmedGstin) payload.gstin = trimmedGstin;
+
+      const res = await http.request<{ store: StoreItem }>(`/api/v1/employer/stores/${storeId}`, {
+        method: 'PATCH',
+        body: JSON.stringify(payload),
+      });
+      setStores((prev) => prev.map((s) => (s.id === storeId ? res.store : s)));
+      setEditingId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update store');
+    } finally {
+      setLoading(false);
     }
   }
 
@@ -246,16 +311,70 @@ export default function EmployerStoresPage() {
         ) : (
           <div className="grid gap-4">
             {stores.map((s) => (
-              <Card key={s.id} className="flex items-center justify-between">
-                <div>
-                  <div className="font-semibold text-slate-900">{s.name}</div>
-                  <div className="text-xs text-slate-500">
-                    {s.addressLine} • Geofence {s.geofenceRadiusM}m
+              <Card key={s.id} className="grid gap-4">
+                <div className="flex items-center justify-between">
+                  <div>
+                    <div className="font-semibold text-slate-900">{s.name}</div>
+                    <div className="text-xs text-slate-500">
+                      {s.addressLine} • Geofence {s.geofenceRadiusM}m
+                      {s.hubSlug ? ` • Hub ${s.hubSlug}` : ''}
+                      {s.gstin ? ` • GSTIN ${s.gstin}` : ''}
+                    </div>
+                  </div>
+                  <div className="flex gap-2">
+                    <Button variant="secondary" onClick={() => startEdit(s)}>
+                      Edit
+                    </Button>
+                    <Button variant="secondary" onClick={() => handleFetchQr(s.id)}>
+                      Show Live QR
+                    </Button>
                   </div>
                 </div>
-                <Button variant="secondary" onClick={() => handleFetchQr(s.id)}>
-                  Show Live QR
-                </Button>
+                {editingId === s.id && (
+                  <form
+                    onSubmit={(e) => handleUpdateStore(e, s.id)}
+                    className="grid gap-3 border-t border-slate-200 pt-4"
+                  >
+                    <div className="grid gap-3 md:grid-cols-2">
+                      <TextField
+                        id={`edit-name-${s.id}`}
+                        label="Store Name"
+                        value={editName}
+                        onChange={(e) => setEditName(e.target.value)}
+                        required
+                      />
+                      <TextField
+                        id={`edit-address-${s.id}`}
+                        label="Address"
+                        value={editAddress}
+                        onChange={(e) => setEditAddress(e.target.value)}
+                        required
+                      />
+                      <TextField
+                        id={`edit-gstin-${s.id}`}
+                        label="GSTIN (Optional)"
+                        value={editGstin}
+                        onChange={(e) => setEditGstin(e.target.value)}
+                      />
+                      <TextField
+                        id={`edit-radius-${s.id}`}
+                        label="Geofence (m)"
+                        type="number"
+                        value={editRadius}
+                        onChange={(e) => setEditRadius(e.target.value)}
+                        required
+                      />
+                    </div>
+                    <div className="flex gap-2">
+                      <Button type="submit" disabled={loading}>
+                        Save Changes
+                      </Button>
+                      <Button type="button" variant="secondary" onClick={() => setEditingId(null)}>
+                        Cancel
+                      </Button>
+                    </div>
+                  </form>
+                )}
               </Card>
             ))}
           </div>
