@@ -21,7 +21,12 @@ export default function EmployerStoresPage() {
   const [qrCode, setQrCode] = useState<string | null>(null);
   const [secondsLeft, setSecondsLeft] = useState<number>(QR_TOTP_PERIOD_SECONDS);
   const [name, setName] = useState('');
+  const [hubSlug, setHubSlug] = useState('kolkata-sector-v');
   const [addressLine, setAddressLine] = useState('');
+  const [gstin, setGstin] = useState('');
+  const [lat, setLat] = useState('22.5726');
+  const [lng, setLng] = useState('88.432');
+  const [geofenceRadiusM, setGeofenceRadiusM] = useState(String(DEFAULT_GEOFENCE_RADIUS_M));
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
@@ -47,27 +52,64 @@ export default function EmployerStoresPage() {
 
   async function handleCreateStore(e: React.FormEvent) {
     e.preventDefault();
-    if (!name.trim() || !addressLine.trim()) {
-      setError('Store name and address are required');
+    const trimmedName = name.trim();
+    const trimmedHub = hubSlug.trim();
+    const trimmedAddress = addressLine.trim();
+    const trimmedGstin = gstin.trim().toUpperCase();
+    const parsedLat = Number(lat);
+    const parsedLng = Number(lng);
+    const parsedRadius = Number(geofenceRadiusM);
+
+    if (trimmedName.length < 2 || trimmedName.length > 150) {
+      setError('Store name must be between 2 and 150 characters');
       return;
     }
+    if (trimmedHub.length < 2 || trimmedHub.length > 50) {
+      setError('Hub slug must be between 2 and 50 characters');
+      return;
+    }
+    if (trimmedAddress.length < 5 || trimmedAddress.length > 500) {
+      setError('Address must be between 5 and 500 characters');
+      return;
+    }
+    if (trimmedGstin && !/^[0-9]{2}[A-Z]{5}[0-9]{4}[A-Z][1-9A-Z]Z[0-9A-Z]$/.test(trimmedGstin)) {
+      setError('Invalid GSTIN format');
+      return;
+    }
+    if (!Number.isFinite(parsedLat) || parsedLat < -90 || parsedLat > 90) {
+      setError('Latitude must be between -90 and 90');
+      return;
+    }
+    if (!Number.isFinite(parsedLng) || parsedLng < -180 || parsedLng > 180) {
+      setError('Longitude must be between -180 and 180');
+      return;
+    }
+    if (!Number.isInteger(parsedRadius) || parsedRadius < 30 || parsedRadius > 500) {
+      setError('Geofence radius must be an integer between 30 and 500 meters');
+      return;
+    }
+
     setError(null);
     setLoading(true);
     try {
+      const payload: Record<string, unknown> = {
+        name: trimmedName,
+        hubSlug: trimmedHub,
+        addressLine: trimmedAddress,
+        lat: parsedLat,
+        lng: parsedLng,
+        geofenceRadiusM: parsedRadius,
+      };
+      if (trimmedGstin) payload.gstin = trimmedGstin;
+
       const res = await http.request<{ store: StoreItem }>('/api/v1/employer/stores', {
         method: 'POST',
-        body: JSON.stringify({
-          name: name.trim(),
-          hubSlug: 'kolkata-sector-v',
-          addressLine: addressLine.trim(),
-          lat: 22.5726,
-          lng: 88.432,
-          geofenceRadiusM: DEFAULT_GEOFENCE_RADIUS_M,
-        }),
+        body: JSON.stringify(payload),
       });
       setStores((prev) => [res.store, ...prev]);
       setName('');
       setAddressLine('');
+      setGstin('');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to create store');
     } finally {
@@ -116,6 +158,15 @@ export default function EmployerStoresPage() {
               value={name}
               onChange={(e) => setName(e.target.value)}
               placeholder="New Town Kirana Hub"
+              required
+            />
+            <TextField
+              id="store-hub"
+              label="Hub Slug"
+              value={hubSlug}
+              onChange={(e) => setHubSlug(e.target.value)}
+              placeholder="kolkata-sector-v"
+              required
             />
             <TextField
               id="store-address"
@@ -123,7 +174,43 @@ export default function EmployerStoresPage() {
               value={addressLine}
               onChange={(e) => setAddressLine(e.target.value)}
               placeholder="Action Area I, New Town, Kolkata"
+              required
             />
+            <TextField
+              id="store-gstin"
+              label="GSTIN (Optional)"
+              value={gstin}
+              onChange={(e) => setGstin(e.target.value)}
+              placeholder="19ABCDE1234F1Z5"
+            />
+            <div className="grid grid-cols-3 gap-3">
+              <TextField
+                id="store-lat"
+                label="Latitude"
+                type="number"
+                step="any"
+                value={lat}
+                onChange={(e) => setLat(e.target.value)}
+                required
+              />
+              <TextField
+                id="store-lng"
+                label="Longitude"
+                type="number"
+                step="any"
+                value={lng}
+                onChange={(e) => setLng(e.target.value)}
+                required
+              />
+              <TextField
+                id="store-radius"
+                label="Geofence (m)"
+                type="number"
+                value={geofenceRadiusM}
+                onChange={(e) => setGeofenceRadiusM(e.target.value)}
+                required
+              />
+            </div>
             <Button type="submit" disabled={loading}>
               Register Store
             </Button>
