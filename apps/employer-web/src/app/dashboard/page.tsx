@@ -484,6 +484,30 @@ export default function EmployerDashboardPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            disabled={loading}
+                            onClick={() => {
+                              setTitle(s.title);
+                              if (s.roleCategory) setRoleCategory(s.roleCategory);
+                              setHourlyWageInr(String(Math.round(s.hourlyWagePaise / 100)));
+                              const hours = Math.max(
+                                1,
+                                Math.round(
+                                  (new Date(s.endTime).getTime() -
+                                    new Date(s.startTime).getTime()) /
+                                    3600_000,
+                                ),
+                              );
+                              setDurationHours(String(hours));
+                              setSlotsTotal(String(s.slotsTotal));
+                              setConfirmingPublish(false);
+                              setSuccessMsg('Shift details copied to Create Shift form.');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                          >
+                            Duplicate
+                          </Button>
                           {isEditable ? (
                             <>
                               <Button
@@ -685,6 +709,30 @@ export default function EmployerDashboardPage() {
                           </div>
                         </div>
                         <div className="flex items-center gap-2">
+                          <Button
+                            variant="secondary"
+                            disabled={loading}
+                            onClick={() => {
+                              setTitle(s.title);
+                              if (s.roleCategory) setRoleCategory(s.roleCategory);
+                              setHourlyWageInr(String(Math.round(s.hourlyWagePaise / 100)));
+                              const hours = Math.max(
+                                1,
+                                Math.round(
+                                  (new Date(s.endTime).getTime() -
+                                    new Date(s.startTime).getTime()) /
+                                    3600_000,
+                                ),
+                              );
+                              setDurationHours(String(hours));
+                              setSlotsTotal(String(s.slotsTotal));
+                              setConfirmingPublish(false);
+                              setSuccessMsg('Shift details copied to Create Shift form.');
+                              window.scrollTo({ top: 0, behavior: 'smooth' });
+                            }}
+                          >
+                            Duplicate
+                          </Button>
                           {isEditable ? (
                             <>
                               <Button
