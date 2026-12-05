@@ -5,7 +5,7 @@ import { HttpClient } from '@rozora/api-client';
 import { PLATFORM_FEE_RATE } from '@rozora/constants';
 import { createShiftFormSchema } from '@rozora/validation';
 import { Button, SelectField, TextField } from '../../components/ui/form-controls';
-import { Card, EmptyState, ErrorBanner } from '../../components/ui/primitives';
+import { Badge, Card, EmptyState, ErrorBanner } from '../../components/ui/primitives';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -16,8 +16,25 @@ interface StoreItem {
   addressLine: string;
 }
 
+interface ShiftItem {
+  id: string;
+  title: string;
+  roleCategory?: string;
+  status: string;
+  hourlyWagePaise: number;
+  slotsTotal: number;
+  slotsFilled?: number;
+  startTime: string;
+  endTime: string;
+}
+
 export default function EmployerDashboardPage() {
   const [stores, setStores] = useState<StoreItem[]>([]);
+  const [shifts, setShifts] = useState<ShiftItem[]>([]);
+  const [searchQuery, setSearchQuery] = useState('');
+  const [statusFilter, setStatusFilter] = useState('ALL');
+  const [sortBy, setSortBy] = useState<'newest' | 'wage_desc' | 'wage_asc'>('newest');
+  const [page, setPage] = useState(1);
   const [storeId, setStoreId] = useState('');
   const [title, setTitle] = useState('');
   const [roleCategory, setRoleCategory] = useState('retail_associate');
@@ -47,11 +64,13 @@ export default function EmployerDashboardPage() {
     setError(null);
     setLoading(true);
     try {
-      const [storesRes, walletRes] = await Promise.all([
+      const [storesRes, walletRes, shiftsRes] = await Promise.all([
         http.request<{ stores: StoreItem[] }>('/api/v1/employer/stores'),
         http.request<{ availablePaise: number }>('/api/v1/employer/wallet'),
+        http.request<{ shifts: ShiftItem[] }>('/api/v1/employer/shifts'),
       ]);
       setStores(storesRes.stores);
+      setShifts(shiftsRes.shifts);
       if (storesRes.stores[0]) setStoreId(storesRes.stores[0].id);
       setWalletPaise(walletRes.availablePaise);
       setHasLoaded(true);
@@ -300,6 +319,278 @@ export default function EmployerDashboardPage() {
             </div>
           </Card>
         </div>
+      )}
+
+      {hasLoaded && (
+        <section aria-label="Employer shifts" className="mt-10 grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">Your Shifts ({shifts.length})</h2>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+                setSortBy('newest');
+                setPage(1);
+              }}
+            >
+              Reset Filters
+            </Button>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <TextField
+              id="shift-search"
+              label="Search Shifts"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Title or role category..."
+            />
+            <SelectField
+              id="shift-status-filter"
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="OPEN">OPEN</option>
+              <option value="FILLED">FILLED</option>
+              <option value="IN_PROGRESS">IN_PROGRESS</option>
+              <option value="COMPLETED">COMPLETED</option>
+              <option value="CANCELLED">CANCELLED</option>
+            </SelectField>
+            <SelectField
+              id="shift-sort"
+              label="Sort By"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as 'newest' | 'wage_desc' | 'wage_asc');
+                setPage(1);
+              }}
+            >
+              <option value="newest">Newest First</option>
+              <option value="wage_desc">Wage: High to Low</option>
+              <option value="wage_asc">Wage: Low to High</option>
+            </SelectField>
+          </div>
+
+          {(() => {
+            const q = searchQuery.trim().toLowerCase();
+            const filtered = shifts
+              .filter((s) => (statusFilter === 'ALL' ? true : s.status === statusFilter))
+              .filter(
+                (s) =>
+                  !q ||
+                  s.title.toLowerCase().includes(q) ||
+                  (s.roleCategory ?? '').toLowerCase().includes(q),
+              )
+              .sort((a, b) => {
+                if (sortBy === 'wage_desc') return b.hourlyWagePaise - a.hourlyWagePaise;
+                if (sortBy === 'wage_asc') return a.hourlyWagePaise - b.hourlyWagePaise;
+                return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
+              });
+            const pageSize = 5;
+            const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            const currentPage = Math.min(page, totalPages);
+            const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+            if (filtered.length === 0) {
+              return (
+                <EmptyState
+                  title="No matching shifts"
+                  description="Try adjusting your search or status filter."
+                />
+              );
+            }
+
+            return (
+              <div className="grid gap-3">
+                {paginated.map((s) => (
+                  <Card key={s.id} className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900">{s.title}</span>
+                        <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
+                          {s.status}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}/hr •{' '}
+                        {s.slotsFilled ?? 0}/{s.slotsTotal} filled
+                      </div>
+                    </div>
+                    <div className="text-right text-xs text-slate-500 tabular-nums">
+                      {new Date(s.startTime).toLocaleString()}
+                    </div>
+                  </Card>
+                ))}
+                <div className="flex items-center justify-between pt-2 text-sm">
+                  <span className="text-slate-600">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={currentPage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
+      )}
+
+      {hasLoaded && (
+        <section aria-label="Employer shifts" className="mt-10 grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <h2 className="text-lg font-bold text-slate-900">Your Shifts ({shifts.length})</h2>
+            <Button
+              variant="secondary"
+              onClick={() => {
+                setSearchQuery('');
+                setStatusFilter('ALL');
+                setSortBy('newest');
+                setPage(1);
+              }}
+            >
+              Reset Filters
+            </Button>
+          </div>
+
+          <div className="grid gap-3 md:grid-cols-3">
+            <TextField
+              id="shift-search"
+              label="Search Shifts"
+              value={searchQuery}
+              onChange={(e) => {
+                setSearchQuery(e.target.value);
+                setPage(1);
+              }}
+              placeholder="Title or role category..."
+            />
+            <SelectField
+              id="shift-status-filter"
+              label="Status"
+              value={statusFilter}
+              onChange={(e) => {
+                setStatusFilter(e.target.value);
+                setPage(1);
+              }}
+            >
+              <option value="ALL">All Statuses</option>
+              <option value="OPEN">OPEN</option>
+              <option value="FILLED">FILLED</option>
+              <option value="IN_PROGRESS">IN_PROGRESS</option>
+              <option value="COMPLETED">COMPLETED</option>
+              <option value="CANCELLED">CANCELLED</option>
+            </SelectField>
+            <SelectField
+              id="shift-sort"
+              label="Sort By"
+              value={sortBy}
+              onChange={(e) => {
+                setSortBy(e.target.value as 'newest' | 'wage_desc' | 'wage_asc');
+                setPage(1);
+              }}
+            >
+              <option value="newest">Newest First</option>
+              <option value="wage_desc">Wage: High to Low</option>
+              <option value="wage_asc">Wage: Low to High</option>
+            </SelectField>
+          </div>
+
+          {(() => {
+            const q = searchQuery.trim().toLowerCase();
+            const filtered = shifts
+              .filter((s) => (statusFilter === 'ALL' ? true : s.status === statusFilter))
+              .filter(
+                (s) =>
+                  !q ||
+                  s.title.toLowerCase().includes(q) ||
+                  (s.roleCategory ?? '').toLowerCase().includes(q),
+              )
+              .sort((a, b) => {
+                if (sortBy === 'wage_desc') return b.hourlyWagePaise - a.hourlyWagePaise;
+                if (sortBy === 'wage_asc') return a.hourlyWagePaise - b.hourlyWagePaise;
+                return new Date(b.startTime).getTime() - new Date(a.startTime).getTime();
+              });
+            const pageSize = 5;
+            const totalPages = Math.max(1, Math.ceil(filtered.length / pageSize));
+            const currentPage = Math.min(page, totalPages);
+            const paginated = filtered.slice((currentPage - 1) * pageSize, currentPage * pageSize);
+
+            if (filtered.length === 0) {
+              return (
+                <EmptyState
+                  title="No matching shifts"
+                  description="Try adjusting your search or status filter."
+                />
+              );
+            }
+
+            return (
+              <div className="grid gap-3">
+                {paginated.map((s) => (
+                  <Card key={s.id} className="flex flex-wrap items-center justify-between gap-4">
+                    <div>
+                      <div className="flex items-center gap-2">
+                        <span className="font-semibold text-slate-900">{s.title}</span>
+                        <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
+                          {s.status}
+                        </Badge>
+                      </div>
+                      <div className="mt-1 text-xs text-slate-500">
+                        {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}/hr •{' '}
+                        {s.slotsFilled ?? 0}/{s.slotsTotal} filled
+                      </div>
+                    </div>
+                    <div className="text-right text-xs text-slate-500 tabular-nums">
+                      {new Date(s.startTime).toLocaleString()}
+                    </div>
+                  </Card>
+                ))}
+                <div className="flex items-center justify-between pt-2 text-sm">
+                  <span className="text-slate-600">
+                    Page {currentPage} of {totalPages}
+                  </span>
+                  <div className="flex gap-2">
+                    <Button
+                      variant="secondary"
+                      disabled={currentPage <= 1}
+                      onClick={() => setPage((p) => Math.max(1, p - 1))}
+                    >
+                      Previous
+                    </Button>
+                    <Button
+                      variant="secondary"
+                      disabled={currentPage >= totalPages}
+                      onClick={() => setPage((p) => Math.min(totalPages, p + 1))}
+                    >
+                      Next
+                    </Button>
+                  </div>
+                </div>
+              </div>
+            );
+          })()}
+        </section>
       )}
     </main>
   );
