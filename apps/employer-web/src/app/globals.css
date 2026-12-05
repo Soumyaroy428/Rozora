@@ -1,0 +1,50 @@
+@import 'tailwindcss';
+
+:root {
+  --rozora-primary: #4f46e5;
+  --rozora-primary-dark: #312e81;
+  --rozora-success: #10b981;
+  --rozora-warning: #f59e0b;
+  --rozora-danger: #ef4444;
+  --rozora-bg: #f8fafc;
+  --rozora-text: #0f172a;
+}
+
+body {
+  background-color: var(--rozora-bg);
+  color: var(--rozora-text);
+  font-family:
+    'Inter',
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family:
+    'Plus Jakarta Sans',
+    system-ui,
+    -apple-system,
+    sans-serif;
+}
+
+.tabular-nums {
+  font-variant-numeric: tabular-nums;
+}
+
+:focus-visible {
+  outline: 2px solid var(--rozora-primary);
+  outline-offset: 2px;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

@@ -1,0 +1,9 @@
+{
+  "expo": {
+    "name": "Rozora Worker",
+    "slug": "rozora-worker",
+    "version": "0.1.0",
+    "scheme": "rozora-worker",
+    "plugins": ["expo-router", "expo-secure-store", "expo-location", "expo-notifications"]
+  }
+}

@@ -1,0 +1,36 @@
+{
+  "name": "@rozora/app-worker-mobile",
+  "version": "0.1.0",
+  "private": true,
+  "main": "expo-router/entry",
+  "scripts": {
+    "start": "expo start",
+    "android": "expo start --android",
+    "ios": "expo start --ios",
+    "typecheck": "tsc --noEmit",
+    "build": "tsc --noEmit"
+  },
+  "dependencies": {
+    "@hookform/resolvers": "^5.0.1",
+    "@rozora/api-client": "workspace:*",
+    "@rozora/constants": "workspace:*",
+    "@rozora/shared-types": "workspace:*",
+    "@rozora/validation": "workspace:*",
+    "@tanstack/react-query": "^5.74.3",
+    "expo": "~53.0.0",
+    "expo-location": "~18.1.0",
+    "expo-notifications": "~0.31.0",
+    "expo-router": "~5.0.0",
+    "expo-secure-store": "~14.2.0",
+    "nativewind": "^4.1.23",
+    "react": "19.0.0",
+    "react-hook-form": "^7.56.0",
+    "react-native": "0.79.2",
+    "zod": "^3.25.0",
+    "zustand": "^5.0.3"
+  },
+  "devDependencies": {
+    "@types/react": "~19.0.10",
+    "typescript": "5.8.3"
+  }
+}
