@@ -23,6 +23,8 @@ interface StoreItem {
 export default function EmployerStoresPage() {
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [qrCode, setQrCode] = useState<string | null>(null);
+  const [activeQrStore, setActiveQrStore] = useState<StoreItem | null>(null);
+  const [fullscreenQr, setFullscreenQr] = useState(false);
   const [secondsLeft, setSecondsLeft] = useState<number>(QR_TOTP_PERIOD_SECONDS);
   const [name, setName] = useState('');
   const [hubSlug, setHubSlug] = useState('kolkata-sector-v');
@@ -41,9 +43,23 @@ export default function EmployerStoresPage() {
 
   useEffect(() => {
     const timer = setInterval(() => {
-      setSecondsLeft((s) => (s <= 1 ? QR_TOTP_PERIOD_SECONDS : s - 1));
+      setSecondsLeft((s) => (s <= 1 ? 0 : s - 1));
     }, 1000);
     return () => clearInterval(timer);
+  }, []);
+
+  useEffect(() => {
+    if (secondsLeft === 0 && activeQrStore) {
+      void handleFetchQr(activeQrStore);
+    }
+  }, [secondsLeft, activeQrStore]);
+
+  useEffect(() => {
+    function onKeyDown(e: KeyboardEvent) {
+      if (e.key === 'Escape') setFullscreenQr(false);
+    }
+    window.addEventListener('keydown', onKeyDown);
+    return () => window.removeEventListener('keydown', onKeyDown);
   }, []);
 
   async function loadStores() {
@@ -126,13 +142,14 @@ export default function EmployerStoresPage() {
     }
   }
 
-  async function handleFetchQr(storeId: string) {
+  async function handleFetchQr(store: StoreItem) {
     setError(null);
     try {
       const res = await http.request<{ totpCode: string }>(
-        `/api/v1/employer/stores/${storeId}/qr-seed`,
+        `/api/v1/employer/stores/${store.id}/qr-seed`,
       );
       setQrCode(res.totpCode);
+      setActiveQrStore(store);
       setSecondsLeft(QR_TOTP_PERIOD_SECONDS);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to fetch QR seed');
@@ -284,14 +301,24 @@ export default function EmployerStoresPage() {
 
         <Card>
           <div className="mb-3 flex items-center justify-between">
-            <h2 className="text-lg font-bold text-slate-900">Live Check-In QR</h2>
+            <h2 className="text-lg font-bold text-slate-900">
+              Live Check-In QR{activeQrStore ? ` — ${activeQrStore.name}` : ''}
+            </h2>
             <Badge tone="neutral">
               <span className="tabular-nums">{secondsLeft}s</span>
             </Badge>
           </div>
-          {qrCode ? (
-            <div className="rounded-lg bg-slate-100 py-6 text-center font-mono text-4xl font-extrabold tracking-widest text-slate-900 tabular-nums">
-              {qrCode}
+          {qrCode && activeQrStore ? (
+            <div className="grid gap-3">
+              <div className="rounded-lg bg-slate-100 py-6 text-center font-mono text-4xl font-extrabold tracking-widest text-slate-900 tabular-nums">
+                {qrCode}
+              </div>
+              <div className="flex gap-2">
+                <Button variant="secondary" onClick={() => handleFetchQr(activeQrStore)}>
+                  Refresh QR
+                </Button>
+                <Button onClick={() => setFullscreenQr(true)}>Fullscreen Display</Button>
+              </div>
             </div>
           ) : (
             <EmptyState
@@ -325,7 +352,7 @@ export default function EmployerStoresPage() {
                     <Button variant="secondary" onClick={() => startEdit(s)}>
                       Edit
                     </Button>
-                    <Button variant="secondary" onClick={() => handleFetchQr(s.id)}>
+                    <Button variant="secondary" onClick={() => handleFetchQr(s)}>
                       Show Live QR
                     </Button>
                   </div>
@@ -380,6 +407,28 @@ export default function EmployerStoresPage() {
           </div>
         )}
       </section>
+
+      {fullscreenQr && qrCode && activeQrStore && (
+        <div
+          role="dialog"
+          aria-modal="true"
+          aria-label="Fullscreen check-in QR"
+          className="fixed inset-0 z-50 flex flex-col items-center justify-center bg-slate-950 p-6 text-white"
+        >
+          <div className="text-sm font-semibold uppercase tracking-widest text-slate-400">
+            {activeQrStore.name}
+          </div>
+          <div className="mt-6 rounded-2xl bg-white px-10 py-8 font-mono text-6xl font-extrabold tracking-widest text-slate-950 tabular-nums sm:text-7xl">
+            {qrCode}
+          </div>
+          <div className="mt-6 text-lg font-semibold text-emerald-400 tabular-nums">
+            Rotates in {secondsLeft}s
+          </div>
+          <Button variant="secondary" className="mt-8" onClick={() => setFullscreenQr(false)}>
+            Exit Fullscreen (Esc)
+          </Button>
+        </div>
+      )}
     </main>
   );
 }
