@@ -1,0 +1,113 @@
+'use client';
+
+import { useState } from 'react';
+import { HttpClient } from '@rozora/api-client';
+import { Button, TextField } from '../../components/ui/form-controls';
+import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
+
+const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
+const http = new HttpClient(API_BASE);
+
+export default function EmployerWalletPage() {
+  const [availablePaise, setAvailablePaise] = useState<number | null>(null);
+  const [escrowPaise, setEscrowPaise] = useState<number | null>(null);
+  const [amountInr, setAmountInr] = useState('1000');
+  const [loading, setLoading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  async function loadWallet() {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await http.request<{ availablePaise: number; escrowPaise: number }>(
+        '/api/v1/employer/wallet',
+      );
+      setAvailablePaise(res.availablePaise);
+      setEscrowPaise(res.escrowPaise);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to load wallet');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleTopUp(e: React.FormEvent) {
+    e.preventDefault();
+    const amountNum = Number(amountInr);
+    if (!Number.isFinite(amountNum) || amountNum < 100) {
+      setError('Minimum top-up is ₹100');
+      return;
+    }
+    setError(null);
+    setStatusMsg(null);
+    setLoading(true);
+    try {
+      await http.request('/api/v1/employer/wallet/topup', {
+        method: 'POST',
+        body: JSON.stringify({ amountPaise: Math.round(amountNum * 100) }),
+      });
+      setStatusMsg(`Top-up order created for ₹${amountNum.toFixed(2)}.`);
+      await loadWallet();
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Top-up failed');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  return (
+    <main className="mx-auto max-w-4xl px-6 py-10">
+      <header className="mb-8 flex items-center justify-between border-b border-slate-200 pb-4">
+        <div className="flex items-center gap-3">
+          <h1 className="text-2xl font-extrabold text-slate-900">Wallet &amp; Escrow</h1>
+          <Badge tone="success">INR Ledger</Badge>
+        </div>
+        <Button variant="secondary" onClick={loadWallet} disabled={loading}>
+          {loading ? 'Refreshing...' : 'Refresh Balance'}
+        </Button>
+      </header>
+
+      {error && (
+        <div className="mb-6">
+          <ErrorBanner message={error} />
+        </div>
+      )}
+      {statusMsg && (
+        <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
+          {statusMsg}
+        </div>
+      )}
+
+      <div className="grid gap-6 md:grid-cols-2">
+        <Card>
+          <div className="text-xs font-semibold text-slate-500 uppercase">Available Balance</div>
+          <div className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
+            {availablePaise !== null ? `₹${(availablePaise / 100).toFixed(2)}` : '—'}
+          </div>
+          <div className="mt-4 text-xs font-semibold text-slate-500 uppercase">Escrow Locked</div>
+          <div className="mt-1 text-xl font-bold text-indigo-600 tabular-nums">
+            {escrowPaise !== null ? `₹${(escrowPaise / 100).toFixed(2)}` : '—'}
+          </div>
+        </Card>
+
+        <Card>
+          <form onSubmit={handleTopUp} className="grid gap-4">
+            <h2 className="text-lg font-bold text-slate-900">Add Funds</h2>
+            <TextField
+              id="topup-amount"
+              label="Amount (INR)"
+              type="number"
+              min={100}
+              value={amountInr}
+              onChange={(e) => setAmountInr(e.target.value)}
+            />
+            <Button type="submit" disabled={loading}>
+              {loading ? 'Processing...' : 'Top Up Wallet'}
+            </Button>
+          </form>
+        </Card>
+      </div>
+    </main>
+  );
+}
