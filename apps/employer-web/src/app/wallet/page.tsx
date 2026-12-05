@@ -1,6 +1,6 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
@@ -15,6 +15,10 @@ export default function EmployerWalletPage() {
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    void loadWallet();
+  }, []);
 
   async function loadWallet() {
     setError(null);
