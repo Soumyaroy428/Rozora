@@ -31,6 +31,9 @@ interface ShiftItem {
 export default function EmployerDashboardPage() {
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [shifts, setShifts] = useState<ShiftItem[]>([]);
+  const [editingShiftId, setEditingShiftId] = useState<string | null>(null);
+  const [editShiftTitle, setEditShiftTitle] = useState('');
+  const [editMicroSop, setEditMicroSop] = useState('');
   const [searchQuery, setSearchQuery] = useState('');
   const [statusFilter, setStatusFilter] = useState('ALL');
   const [sortBy, setSortBy] = useState<'newest' | 'wage_desc' | 'wage_asc'>('newest');
@@ -137,6 +140,57 @@ export default function EmployerDashboardPage() {
     } catch (err) {
       setConfirmingPublish(false);
       setError(err instanceof Error ? err.message : 'Failed to publish shift');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleUpdateShift(e: React.FormEvent, shiftId: string) {
+    e.preventDefault();
+    const trimmedTitle = editShiftTitle.trim();
+    if (trimmedTitle.length < 3 || trimmedTitle.length > 120) {
+      setError('Shift title must be between 3 and 120 characters');
+      return;
+    }
+    const sopItems = editMicroSop
+      .split(',')
+      .map((item) => item.trim())
+      .filter(Boolean);
+    if (sopItems.length > 10 || sopItems.some((item) => item.length > 200)) {
+      setError('Micro SOP can have at most 10 items, each up to 200 characters');
+      return;
+    }
+
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await http.request<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}`, {
+        method: 'PATCH',
+        body: JSON.stringify({
+          title: trimmedTitle,
+          microSop: sopItems,
+        }),
+      });
+      setShifts((prev) => prev.map((s) => (s.id === shiftId ? res.shift : s)));
+      setEditingShiftId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to update shift');
+    } finally {
+      setLoading(false);
+    }
+  }
+
+  async function handleCancelShift(shiftId: string) {
+    setError(null);
+    setLoading(true);
+    try {
+      const res = await http.request<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}/cancel`, {
+        method: 'POST',
+      });
+      setShifts((prev) => prev.map((s) => (s.id === shiftId ? res.shift : s)));
+      if (editingShiftId === shiftId) setEditingShiftId(null);
+    } catch (err) {
+      setError(err instanceof Error ? err.message : 'Failed to cancel shift');
     } finally {
       setLoading(false);
     }
@@ -411,25 +465,90 @@ export default function EmployerDashboardPage() {
 
             return (
               <div className="grid gap-3">
-                {paginated.map((s) => (
-                  <Card key={s.id} className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900">{s.title}</span>
-                        <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
-                          {s.status}
-                        </Badge>
+                {paginated.map((s) => {
+                  const isEditable = s.status === 'OPEN' || s.status === 'FILLED';
+                  return (
+                    <Card key={s.id} className="grid gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-900">{s.title}</span>
+                            <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
+                              {s.status}
+                            </Badge>
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}
+                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} filled •{' '}
+                            {new Date(s.startTime).toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isEditable ? (
+                            <>
+                              <Button
+                                variant="secondary"
+                                disabled={loading}
+                                onClick={() => {
+                                  setEditingShiftId(s.id);
+                                  setEditShiftTitle(s.title);
+                                  setEditMicroSop('');
+                                  setError(null);
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={loading}
+                                onClick={() => handleCancelShift(s.id)}
+                              >
+                                Cancel Shift
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="text-xs font-medium text-slate-400">Locked</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}/hr •{' '}
-                        {s.slotsFilled ?? 0}/{s.slotsTotal} filled
-                      </div>
-                    </div>
-                    <div className="text-right text-xs text-slate-500 tabular-nums">
-                      {new Date(s.startTime).toLocaleString()}
-                    </div>
-                  </Card>
-                ))}
+                      {editingShiftId === s.id && (
+                        <form
+                          onSubmit={(e) => handleUpdateShift(e, s.id)}
+                          className="grid gap-3 border-t border-slate-200 pt-3"
+                        >
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <TextField
+                              id={`edit-shift-title-${s.id}`}
+                              label="Shift Title"
+                              value={editShiftTitle}
+                              onChange={(e) => setEditShiftTitle(e.target.value)}
+                              required
+                            />
+                            <TextField
+                              id={`edit-shift-sop-${s.id}`}
+                              label="Micro SOP (comma-separated)"
+                              value={editMicroSop}
+                              onChange={(e) => setEditMicroSop(e.target.value)}
+                              placeholder="Check stock, Scan QR at counter"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button type="submit" disabled={loading}>
+                              Save Shift
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setEditingShiftId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      )}
+                    </Card>
+                  );
+                })}
                 <div className="flex items-center justify-between pt-2 text-sm">
                   <span className="text-slate-600">
                     Page {currentPage} of {totalPages}
@@ -547,25 +666,90 @@ export default function EmployerDashboardPage() {
 
             return (
               <div className="grid gap-3">
-                {paginated.map((s) => (
-                  <Card key={s.id} className="flex flex-wrap items-center justify-between gap-4">
-                    <div>
-                      <div className="flex items-center gap-2">
-                        <span className="font-semibold text-slate-900">{s.title}</span>
-                        <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
-                          {s.status}
-                        </Badge>
+                {paginated.map((s) => {
+                  const isEditable = s.status === 'OPEN' || s.status === 'FILLED';
+                  return (
+                    <Card key={s.id} className="grid gap-3">
+                      <div className="flex flex-wrap items-center justify-between gap-4">
+                        <div>
+                          <div className="flex items-center gap-2">
+                            <span className="font-semibold text-slate-900">{s.title}</span>
+                            <Badge tone={s.status === 'CANCELLED' ? 'danger' : 'success'}>
+                              {s.status}
+                            </Badge>
+                          </div>
+                          <div className="mt-1 text-xs text-slate-500">
+                            {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}
+                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} filled •{' '}
+                            {new Date(s.startTime).toLocaleString()}
+                          </div>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          {isEditable ? (
+                            <>
+                              <Button
+                                variant="secondary"
+                                disabled={loading}
+                                onClick={() => {
+                                  setEditingShiftId(s.id);
+                                  setEditShiftTitle(s.title);
+                                  setEditMicroSop('');
+                                  setError(null);
+                                }}
+                              >
+                                Edit
+                              </Button>
+                              <Button
+                                variant="secondary"
+                                disabled={loading}
+                                onClick={() => handleCancelShift(s.id)}
+                              >
+                                Cancel Shift
+                              </Button>
+                            </>
+                          ) : (
+                            <span className="text-xs font-medium text-slate-400">Locked</span>
+                          )}
+                        </div>
                       </div>
-                      <div className="mt-1 text-xs text-slate-500">
-                        {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}/hr •{' '}
-                        {s.slotsFilled ?? 0}/{s.slotsTotal} filled
-                      </div>
-                    </div>
-                    <div className="text-right text-xs text-slate-500 tabular-nums">
-                      {new Date(s.startTime).toLocaleString()}
-                    </div>
-                  </Card>
-                ))}
+                      {editingShiftId === s.id && (
+                        <form
+                          onSubmit={(e) => handleUpdateShift(e, s.id)}
+                          className="grid gap-3 border-t border-slate-200 pt-3"
+                        >
+                          <div className="grid gap-3 md:grid-cols-2">
+                            <TextField
+                              id={`edit-shift-title-${s.id}`}
+                              label="Shift Title"
+                              value={editShiftTitle}
+                              onChange={(e) => setEditShiftTitle(e.target.value)}
+                              required
+                            />
+                            <TextField
+                              id={`edit-shift-sop-${s.id}`}
+                              label="Micro SOP (comma-separated)"
+                              value={editMicroSop}
+                              onChange={(e) => setEditMicroSop(e.target.value)}
+                              placeholder="Check stock, Scan QR at counter"
+                            />
+                          </div>
+                          <div className="flex gap-2">
+                            <Button type="submit" disabled={loading}>
+                              Save Shift
+                            </Button>
+                            <Button
+                              type="button"
+                              variant="secondary"
+                              onClick={() => setEditingShiftId(null)}
+                            >
+                              Cancel
+                            </Button>
+                          </div>
+                        </form>
+                      )}
+                    </Card>
+                  );
+                })}
                 <div className="flex items-center justify-between pt-2 text-sm">
                   <span className="text-slate-600">
                     Page {currentPage} of {totalPages}
