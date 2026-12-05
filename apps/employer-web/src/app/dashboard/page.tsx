@@ -20,6 +20,8 @@ export default function EmployerDashboardPage() {
   const [stores, setStores] = useState<StoreItem[]>([]);
   const [storeId, setStoreId] = useState('');
   const [title, setTitle] = useState('');
+  const [roleCategory, setRoleCategory] = useState('retail_associate');
+  const [minTrustTier, setMinTrustTier] = useState('1');
   const [hourlyWageInr, setHourlyWageInr] = useState('120');
   const [durationHours, setDurationHours] = useState('4');
   const [slotsTotal, setSlotsTotal] = useState('2');
@@ -75,19 +77,26 @@ export default function EmployerDashboardPage() {
       return;
     }
 
+    if (roleCategory.trim().length < 2 || roleCategory.trim().length > 40) {
+      setError('Role category must be between 2 and 40 characters');
+      return;
+    }
+
     setLoading(true);
     try {
-      const startAt = new Date(Date.now() + 3600_000).toISOString();
-      const endAt = new Date(Date.now() + (1 + hoursNum) * 3600_000).toISOString();
+      const startTime = new Date(Date.now() + 3600_000).toISOString();
+      const endTime = new Date(Date.now() + (1 + hoursNum) * 3600_000).toISOString();
       await http.request('/api/v1/shifts', {
         method: 'POST',
         body: JSON.stringify({
           storeId: parsed.data.storeId,
           title: parsed.data.title,
+          roleCategory: roleCategory.trim(),
+          minTrustTier: Number(minTrustTier) === 2 ? 2 : 1,
           hourlyWagePaise: parsed.data.hourlyWageInr * 100,
           slotsTotal: parsed.data.slotsTotal,
-          startAt,
-          endAt,
+          startTime,
+          endTime,
         }),
       });
       setTitle('');
@@ -185,6 +194,24 @@ export default function EmployerDashboardPage() {
                 onChange={(e) => setTitle(e.target.value)}
                 placeholder="Dark Store Picker"
               />
+              <div className="grid grid-cols-2 gap-3">
+                <TextField
+                  id="shift-role"
+                  label="Role Category"
+                  value={roleCategory}
+                  onChange={(e) => setRoleCategory(e.target.value)}
+                  placeholder="retail_associate"
+                />
+                <SelectField
+                  id="shift-trust-tier"
+                  label="Min Trust Tier"
+                  value={minTrustTier}
+                  onChange={(e) => setMinTrustTier(e.target.value)}
+                >
+                  <option value="1">Tier 1 (Standard)</option>
+                  <option value="2">Tier 2 (Verified)</option>
+                </SelectField>
+              </div>
               <div className="grid grid-cols-3 gap-3">
                 <TextField
                   id="shift-wage"
