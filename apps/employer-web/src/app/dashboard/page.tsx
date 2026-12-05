@@ -1,11 +1,11 @@
 'use client';
 
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { PLATFORM_FEE_RATE } from '@rozora/constants';
 import { createShiftFormSchema } from '@rozora/validation';
 import { Button, SelectField, TextField } from '../../components/ui/form-controls';
-import { Badge, Card, EmptyState, ErrorBanner } from '../../components/ui/primitives';
+import { Card, EmptyState, ErrorBanner } from '../../components/ui/primitives';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -25,8 +25,13 @@ export default function EmployerDashboardPage() {
   const [slotsTotal, setSlotsTotal] = useState('2');
   const [walletPaise, setWalletPaise] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
+
+  useEffect(() => {
+    void handleLoadDashboard();
+  }, []);
 
   const wageNum = Number(hourlyWageInr) || 0;
   const hoursNum = Number(durationHours) || 0;
@@ -46,6 +51,7 @@ export default function EmployerDashboardPage() {
       setStores(storesRes.stores);
       if (storesRes.stores[0]) setStoreId(storesRes.stores[0].id);
       setWalletPaise(walletRes.availablePaise);
+      setHasLoaded(true);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Sign in first to load live store data');
     } finally {
@@ -95,22 +101,49 @@ export default function EmployerDashboardPage() {
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-slate-200 pb-4">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div>
-          <h1 className="text-2xl font-extrabold text-slate-900">Employer Dashboard</h1>
-          <p className="text-sm text-slate-600">Create job posts and monitor escrow balance</p>
+          <h1 className="text-2xl font-extrabold tracking-tight text-slate-900">
+            Employer Dashboard
+          </h1>
+          <p className="text-sm text-slate-600">
+            Live overview of stores, wallet, and shift escrow
+          </p>
         </div>
-        <div className="flex items-center gap-4">
-          {walletPaise !== null && (
-            <Badge tone="success">
-              <span className="tabular-nums">Wallet: ₹{(walletPaise / 100).toFixed(2)}</span>
-            </Badge>
-          )}
-          <Button variant="secondary" onClick={handleLoadDashboard} disabled={loading}>
-            {loading ? 'Loading...' : 'Sync Live Data'}
-          </Button>
-        </div>
+        <Button variant="secondary" onClick={handleLoadDashboard} disabled={loading}>
+          {loading ? 'Loading...' : 'Refresh Data'}
+        </Button>
       </header>
+
+      <section aria-label="Key metrics" className="mb-8 grid gap-4 sm:grid-cols-3">
+        <div className="rounded-xl border border-emerald-200 bg-emerald-50/70 p-5">
+          <div className="text-xs font-bold uppercase tracking-wider text-emerald-700">
+            Wallet Balance
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-emerald-950 tabular-nums">
+            {walletPaise !== null ? `₹${(walletPaise / 100).toFixed(2)}` : loading ? '...' : '—'}
+          </div>
+          <div className="mt-1 text-xs text-emerald-700">Available for shift escrow</div>
+        </div>
+        <div className="rounded-xl border border-amber-200 bg-amber-50/70 p-5">
+          <div className="text-xs font-bold uppercase tracking-wider text-amber-700">
+            Active Stores
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-amber-950 tabular-nums">
+            {hasLoaded ? stores.length : loading ? '...' : '—'}
+          </div>
+          <div className="mt-1 text-xs text-amber-700">Registered employer outlets</div>
+        </div>
+        <div className="rounded-xl border border-sky-200 bg-sky-50/70 p-5">
+          <div className="text-xs font-bold uppercase tracking-wider text-sky-700">
+            Draft Escrow
+          </div>
+          <div className="mt-2 text-2xl font-extrabold text-sky-950 tabular-nums">
+            ₹{(totalEscrowPaise / 100).toFixed(2)}
+          </div>
+          <div className="mt-1 text-xs text-sky-700">Estimated lock for current form</div>
+        </div>
+      </section>
 
       {error && (
         <div className="mb-6">
