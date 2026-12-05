@@ -479,7 +479,8 @@ export default function EmployerDashboardPage() {
                           </div>
                           <div className="mt-1 text-xs text-slate-500">
                             {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}
-                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} filled •{' '}
+                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} claimed (
+                            {Math.max(0, s.slotsTotal - (s.slotsFilled ?? 0))} open) •{' '}
                             {new Date(s.startTime).toLocaleString()}
                           </div>
                         </div>
@@ -704,7 +705,8 @@ export default function EmployerDashboardPage() {
                           </div>
                           <div className="mt-1 text-xs text-slate-500">
                             {s.roleCategory ?? 'general'} • ₹{(s.hourlyWagePaise / 100).toFixed(0)}
-                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} filled •{' '}
+                            /hr • {s.slotsFilled ?? 0}/{s.slotsTotal} claimed (
+                            {Math.max(0, s.slotsTotal - (s.slotsFilled ?? 0))} open) •{' '}
                             {new Date(s.startTime).toLocaleString()}
                           </div>
                         </div>
