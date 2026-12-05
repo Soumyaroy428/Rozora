@@ -27,6 +27,7 @@ export default function EmployerDashboardPage() {
   const [slotsTotal, setSlotsTotal] = useState('2');
   const [walletPaise, setWalletPaise] = useState<number | null>(null);
   const [loading, setLoading] = useState(false);
+  const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
@@ -82,12 +83,24 @@ export default function EmployerDashboardPage() {
       return;
     }
 
+    if (!confirmingPublish) {
+      setConfirmingPublish(true);
+      return;
+    }
+
     setLoading(true);
     try {
       const startTime = new Date(Date.now() + 3600_000).toISOString();
       const endTime = new Date(Date.now() + (1 + hoursNum) * 3600_000).toISOString();
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `shift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
       await http.request('/api/v1/shifts', {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({
           storeId: parsed.data.storeId,
           title: parsed.data.title,
@@ -100,8 +113,10 @@ export default function EmployerDashboardPage() {
         }),
       });
       setTitle('');
+      setConfirmingPublish(false);
       setSuccessMsg('Shift published and escrow locked.');
     } catch (err) {
+      setConfirmingPublish(false);
       setError(err instanceof Error ? err.message : 'Failed to publish shift');
     } finally {
       setLoading(false);
@@ -235,9 +250,31 @@ export default function EmployerDashboardPage() {
                   onChange={(e) => setSlotsTotal(e.target.value)}
                 />
               </div>
-              <Button type="submit" disabled={loading}>
-                Publish Shift &amp; Lock Escrow
-              </Button>
+              {confirmingPublish ? (
+                <div className="grid gap-2 rounded-lg border border-amber-200 bg-amber-50 p-3">
+                  <p className="text-xs font-semibold text-amber-900">
+                    Confirm publishing this shift and locking ₹{(totalEscrowPaise / 100).toFixed(2)}{' '}
+                    in escrow?
+                  </p>
+                  <div className="flex gap-2">
+                    <Button type="submit" disabled={loading}>
+                      {loading ? 'Publishing...' : 'Confirm & Lock Escrow'}
+                    </Button>
+                    <Button
+                      type="button"
+                      variant="secondary"
+                      disabled={loading}
+                      onClick={() => setConfirmingPublish(false)}
+                    >
+                      Cancel
+                    </Button>
+                  </div>
+                </div>
+              ) : (
+                <Button type="submit" disabled={loading}>
+                  Publish Shift &amp; Lock Escrow
+                </Button>
+              )}
             </form>
           </Card>
 
