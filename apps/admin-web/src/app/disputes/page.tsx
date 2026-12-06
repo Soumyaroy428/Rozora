@@ -3,7 +3,7 @@
 import { useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { Button, TextField } from '../../components/ui/form-controls';
-import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
+import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -58,8 +58,8 @@ export default function AdminDisputesPage() {
         </div>
       )}
       {resultMsg && (
-        <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {resultMsg}
+        <div className="mb-6">
+          <SuccessBanner message={resultMsg} />
         </div>
       )}
 

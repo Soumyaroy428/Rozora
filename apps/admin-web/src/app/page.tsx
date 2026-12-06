@@ -4,7 +4,14 @@ import { useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { phoneSchema } from '@rozora/validation';
 import { Button, TextField } from '../components/ui/form-controls';
-import { Badge, Card, EmptyState, ErrorBanner } from '../components/ui/primitives';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  SkeletonCard,
+  SuccessBanner,
+} from '../components/ui/primitives';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -22,6 +29,7 @@ export default function AdminConsolePage() {
   const [queue, setQueue] = useState<PendingKycItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
@@ -79,12 +87,14 @@ export default function AdminConsolePage() {
 
   async function handleReview(userId: string, decision: 'VERIFIED' | 'REJECTED') {
     setError(null);
+    setStatusMsg(null);
     try {
       await http.request(`/api/v1/admin/kyc/${userId}/review`, {
         method: 'POST',
         body: JSON.stringify({ decision }),
       });
       setQueue((prev) => prev.filter((item) => item.userId !== userId));
+      setStatusMsg(`User ${userId} marked as ${decision}.`);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to review KYC');
     }
@@ -92,14 +102,14 @@ export default function AdminConsolePage() {
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
-      <header className="mb-8 flex items-center justify-between border-b border-slate-200 pb-4">
+      <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex items-center gap-3">
-          <span className="text-xl font-extrabold tracking-tight text-slate-900">ROZORA ADMIN</span>
+          <h1 className="text-2xl font-extrabold text-slate-900">KYC Review Queue</h1>
           <Badge tone="warning">Operations Console</Badge>
         </div>
         {step === 'authed' && (
           <Button variant="secondary" onClick={loadPendingKyc} disabled={loading}>
-            Refresh Queue
+            {loading ? 'Refreshing...' : 'Refresh Queue'}
           </Button>
         )}
       </header>
@@ -109,12 +119,17 @@ export default function AdminConsolePage() {
           <ErrorBanner message={error} />
         </div>
       )}
+      {statusMsg && (
+        <div className="mb-6">
+          <SuccessBanner message={statusMsg} />
+        </div>
+      )}
 
       {step !== 'authed' ? (
         <Card className="mx-auto max-w-md">
           {step === 'phone' ? (
             <form onSubmit={handleRequestOtp} className="grid gap-4">
-              <h1 className="text-lg font-bold text-slate-900">Admin Sign In</h1>
+              <h2 className="text-lg font-bold text-slate-900">Admin Sign In</h2>
               <TextField
                 id="admin-phone"
                 label="Admin Mobile (+91)"
@@ -127,19 +142,38 @@ export default function AdminConsolePage() {
             </form>
           ) : (
             <form onSubmit={handleVerifyOtp} className="grid gap-4">
-              <h1 className="text-lg font-bold text-slate-900">Verify Admin OTP</h1>
+              <h2 className="text-lg font-bold text-slate-900">Verify Admin OTP</h2>
               <TextField
                 id="admin-otp"
                 label="6-Digit OTP"
                 value={otp}
                 onChange={(e) => setOtp(e.target.value)}
               />
-              <Button type="submit" disabled={loading}>
-                {loading ? 'Verifying...' : 'Sign In'}
-              </Button>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={loading} className="flex-1">
+                  {loading ? 'Verifying...' : 'Sign In'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading}
+                  onClick={() => {
+                    setStep('phone');
+                    setOtp('');
+                    setError(null);
+                  }}
+                >
+                  Change Number
+                </Button>
+              </div>
             </form>
           )}
         </Card>
+      ) : loading && queue.length === 0 ? (
+        <div className="grid gap-4">
+          <SkeletonCard />
+          <SkeletonCard />
+        </div>
       ) : queue.length === 0 ? (
         <EmptyState
           title="No pending KYC submissions"
