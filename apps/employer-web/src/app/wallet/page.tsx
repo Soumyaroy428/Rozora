@@ -47,8 +47,15 @@ export default function EmployerWalletPage() {
     setStatusMsg(null);
     setLoading(true);
     try {
-      await http.request('/api/v1/employer/wallet/topup', {
+      const idempotencyKey =
+        typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
+          ? crypto.randomUUID()
+          : `topup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
+      await http.request('/api/v1/wallet/topup', {
         method: 'POST',
+        headers: {
+          'Idempotency-Key': idempotencyKey,
+        },
         body: JSON.stringify({ amountPaise: Math.round(amountNum * 100) }),
       });
       setStatusMsg(`Top-up order created for ₹${amountNum.toFixed(2)}.`);
