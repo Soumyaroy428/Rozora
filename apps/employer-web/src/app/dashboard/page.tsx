@@ -29,6 +29,9 @@ interface ShiftItem {
   roleCategory?: string;
   status: string;
   hourlyWagePaise: number;
+  totalWagePaise?: number;
+  platformFeePaise?: number;
+  gstPaise?: number;
   slotsTotal: number;
   slotsFilled?: number;
   startTime: string;
@@ -56,6 +59,7 @@ export default function EmployerDashboardPage() {
   const [loading, setLoading] = useState(false);
   const [confirmingPublish, setConfirmingPublish] = useState(false);
   const [hasLoaded, setHasLoaded] = useState(false);
+  const [lastPublishedShift, setLastPublishedShift] = useState<ShiftItem | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [successMsg, setSuccessMsg] = useState<string | null>(null);
 
@@ -125,7 +129,7 @@ export default function EmployerDashboardPage() {
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `shift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      await http.request('/api/v1/shifts', {
+      const res = await http.request<{ shift: ShiftItem }>('/api/v1/shifts', {
         method: 'POST',
         headers: {
           'Idempotency-Key': idempotencyKey,
@@ -141,9 +145,11 @@ export default function EmployerDashboardPage() {
           endTime,
         }),
       });
+      setShifts((prev) => [res.shift, ...prev]);
+      setLastPublishedShift(res.shift);
       setTitle('');
       setConfirmingPublish(false);
-      setSuccessMsg('Shift published and escrow locked.');
+      setSuccessMsg('Shift published and server-calculated escrow locked.');
     } catch (err) {
       setConfirmingPublish(false);
       setError(err instanceof Error ? err.message : 'Failed to publish shift');
@@ -367,22 +373,65 @@ export default function EmployerDashboardPage() {
             <h2 className="mb-4 text-lg font-bold text-slate-900">Escrow Breakdown</h2>
             <div className="grid gap-2 text-sm">
               <div className="flex justify-between">
-                <span className="text-slate-600">Base Wages</span>
+                <span className="text-slate-600">Estimated Base Wages</span>
                 <span className="tabular-nums font-semibold">
                   ₹{(baseWagePaise / 100).toFixed(2)}
                 </span>
               </div>
               <div className="flex justify-between">
-                <span className="text-slate-600">Platform Fee + GST</span>
+                <span className="text-slate-600">Estimated Platform Fee + GST</span>
                 <span className="tabular-nums font-semibold">₹{(feePaise / 100).toFixed(2)}</span>
               </div>
               <div className="mt-2 flex justify-between border-t border-slate-200 pt-2 text-base font-bold">
-                <span>Total Escrow Hold</span>
+                <span>Estimated Escrow Hold</span>
                 <span className="tabular-nums text-teal-700">
                   ₹{(totalEscrowPaise / 100).toFixed(2)}
                 </span>
               </div>
             </div>
+
+            {lastPublishedShift &&
+              lastPublishedShift.totalWagePaise !== undefined &&
+              lastPublishedShift.platformFeePaise !== undefined &&
+              lastPublishedShift.gstPaise !== undefined && (
+                <div className="mt-6 rounded-lg border border-emerald-200 bg-emerald-50/70 p-4 text-sm">
+                  <div className="font-bold text-emerald-900">
+                    Confirmed Server Charges ({lastPublishedShift.title})
+                  </div>
+                  <div className="mt-2 grid gap-1 text-emerald-950">
+                    <div className="flex justify-between">
+                      <span>Base Wages</span>
+                      <span className="tabular-nums font-semibold">
+                        ₹{(lastPublishedShift.totalWagePaise / 100).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>Platform Fee</span>
+                      <span className="tabular-nums font-semibold">
+                        ₹{(lastPublishedShift.platformFeePaise / 100).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="flex justify-between">
+                      <span>GST</span>
+                      <span className="tabular-nums font-semibold">
+                        ₹{(lastPublishedShift.gstPaise / 100).toFixed(2)}
+                      </span>
+                    </div>
+                    <div className="mt-1 flex justify-between border-t border-emerald-200 pt-1 font-bold">
+                      <span>Server Total Locked</span>
+                      <span className="tabular-nums">
+                        ₹
+                        {(
+                          (lastPublishedShift.totalWagePaise +
+                            lastPublishedShift.platformFeePaise +
+                            lastPublishedShift.gstPaise) /
+                          100
+                        ).toFixed(2)}
+                      </span>
+                    </div>
+                  </div>
+                </div>
+              )}
           </Card>
         </div>
       )}
