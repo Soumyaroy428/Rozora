@@ -1,5 +1,6 @@
 'use client';
 
+import Link from 'next/link';
 import { useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { phoneSchema } from '@rozora/validation';
@@ -64,27 +65,48 @@ export default function EmployerLandingPage() {
   }
 
   return (
-    <main className="mx-auto max-w-5xl px-6 py-12">
-      <header className="mb-12 flex items-center justify-between border-b border-slate-200 pb-4">
-        <div className="flex items-center gap-3">
-          <span className="text-xl font-extrabold tracking-tight text-slate-900">ROZORA</span>
-          <Badge tone="success">Employer &amp; Shopkeeper Portal</Badge>
-        </div>
-        <span className="text-xs font-medium text-slate-500">API: {API_BASE}</span>
-      </header>
-
-      <div className="grid gap-10 md:grid-cols-2 md:items-center">
-        <section>
-          <h1 className="text-4xl font-extrabold tracking-tight text-slate-900">
+    <main className="mx-auto max-w-6xl px-6 py-12">
+      <div className="grid gap-12 md:grid-cols-12 md:items-center">
+        <section className="md:col-span-7">
+          <div className="inline-flex items-center gap-2 rounded-full border border-teal-200 bg-teal-50 px-3 py-1 text-xs font-semibold text-teal-800">
+            Employer &amp; Shopkeeper Portal
+          </div>
+          <h1 className="mt-4 text-4xl font-extrabold tracking-tight text-slate-900 sm:text-5xl">
             Hire verified shift workers in minutes.
           </h1>
-          <p className="mt-4 text-base leading-relaxed text-slate-600">
+          <p className="mt-4 max-w-xl text-base leading-relaxed text-slate-600">
             Publish dark-store or retail shifts, lock wages safely in escrow, and verify check-ins
             with 30-second rotating QR codes and PostGIS geofencing.
           </p>
+          <dl className="mt-8 grid gap-4 border-t border-slate-200 pt-6 sm:grid-cols-3">
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-wider text-teal-700">
+                Escrow Lock
+              </dt>
+              <dd className="mt-1 text-sm text-slate-600">
+                Transparent wage + platform fee pre-funded before shifts go live.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-wider text-amber-700">
+                30s TOTP QR
+              </dt>
+              <dd className="mt-1 text-sm text-slate-600">
+                Rotating counter QR codes prevent proxy check-ins.
+              </dd>
+            </div>
+            <div>
+              <dt className="text-xs font-bold uppercase tracking-wider text-sky-700">
+                PostGIS Geofence
+              </dt>
+              <dd className="mt-1 text-sm text-slate-600">
+                Configurable 30m–500m store boundary checks at arrival.
+              </dd>
+            </div>
+          </dl>
         </section>
 
-        <Card>
+        <Card className="md:col-span-5">
           {step === 'phone' && (
             <form onSubmit={handleRequestOtp} className="grid gap-4">
               <h2 className="text-lg font-bold text-slate-900">Sign in with Phone OTP</h2>
@@ -115,19 +137,49 @@ export default function EmployerLandingPage() {
                 placeholder="123456"
                 error={fieldError}
               />
-              <Button type="submit" disabled={loading}>
-                {loading ? 'Verifying...' : 'Verify & Continue'}
-              </Button>
+              <div className="flex gap-2">
+                <Button type="submit" disabled={loading} className="flex-1">
+                  {loading ? 'Verifying...' : 'Verify & Continue'}
+                </Button>
+                <Button
+                  type="button"
+                  variant="secondary"
+                  disabled={loading}
+                  onClick={() => {
+                    setStep('phone');
+                    setOtp('');
+                    setError(null);
+                  }}
+                >
+                  Change Number
+                </Button>
+              </div>
             </form>
           )}
 
           {step === 'signed-in' && (
-            <div className="grid gap-3">
+            <div className="grid gap-4">
               <Badge tone="success">Authenticated</Badge>
-              <h2 className="text-lg font-bold text-slate-900">Welcome to Rozora Employer</h2>
-              <p className="text-sm text-slate-600">
-                Session active for <span className="font-mono font-semibold">{phone}</span>.
-              </p>
+              <div>
+                <h2 className="text-lg font-bold text-slate-900">Welcome to Rozora Employer</h2>
+                <p className="mt-1 text-sm text-slate-600">
+                  Session active for <span className="font-mono font-semibold">{phone}</span>.
+                </p>
+              </div>
+              <div className="flex flex-wrap gap-2 pt-1">
+                <Link
+                  href="/dashboard"
+                  className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
+                >
+                  Go to Dashboard
+                </Link>
+                <Link
+                  href="/stores"
+                  className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
+                >
+                  Stores &amp; QR
+                </Link>
+              </div>
             </div>
           )}
         </Card>
