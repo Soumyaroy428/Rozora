@@ -48,3 +48,26 @@ export function ErrorBanner({ message }: { message: string }) {
     </div>
   );
 }
+
+export function SuccessBanner({ message }: { message: string }) {
+  return (
+    <div
+      role="status"
+      className="rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800"
+    >
+      {message}
+    </div>
+  );
+}
+
+export function SkeletonCard() {
+  return (
+    <div
+      aria-hidden="true"
+      className="animate-pulse rounded-xl border border-slate-200 bg-white p-5"
+    >
+      <div className="h-4 w-1/3 rounded bg-slate-200" />
+      <div className="mt-3 h-3 w-2/3 rounded bg-slate-100" />
+    </div>
+  );
+}
