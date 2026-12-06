@@ -1,0 +1,60 @@
+@import 'tailwindcss';
+
+:root {
+  --rozora-primary: #0f766e;
+  --rozora-primary-dark: #115e59;
+  --rozora-primary-light: #ccfbf1;
+  --rozora-accent: #f59e0b;
+  --rozora-accent-dark: #b45309;
+  --rozora-success: #10b981;
+  --rozora-danger: #ef4444;
+  --rozora-bg: #ffffff;
+  --rozora-surface: #f8fafc;
+  --rozora-surface-muted: #f1f5f9;
+  --rozora-border: #e2e8f0;
+  --rozora-text: #0f172a;
+  --rozora-text-muted: #475569;
+}
+
+@theme {
+  --color-brand: var(--rozora-primary);
+  --color-brand-dark: var(--rozora-primary-dark);
+  --color-brand-light: var(--rozora-primary-light);
+  --color-accent: var(--rozora-accent);
+  --color-surface: var(--rozora-surface);
+  --color-border-subtle: var(--rozora-border);
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-plus-jakarta-sans), system-ui, -apple-system, sans-serif;
+}
+
+body {
+  background-color: var(--rozora-bg);
+  color: var(--rozora-text);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+.section {
+  @apply relative px-6 py-20 mx-auto max-w-7xl;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}

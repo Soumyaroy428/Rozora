@@ -193,7 +193,7 @@ importers:
         version: 0.31.5(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
       expo-router:
         specifier: ~5.0.0
-        version: 5.0.7(jtbwmadwbz22h27744ml5kemfm)
+        version: 5.0.7(zvmj4tola4uy3plcywi27jfjoq)
       expo-secure-store:
         specifier: ~14.2.0
         version: 14.2.4(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))
@@ -219,6 +219,37 @@ importers:
       '@types/react':
         specifier: ~19.0.10
         version: 19.0.14
+      typescript:
+        specifier: 5.8.3
+        version: 5.8.3
+
+  apps/www:
+    dependencies:
+      next:
+        specifier: ^16.5.0
+        version: 16.5.0(@types/node@22.20.7)(react-dom@19.3.1(react@19.3.1))(react@19.3.1)
+      react:
+        specifier: ^19.3.1
+        version: 19.3.1
+      react-dom:
+        specifier: ^19.3.1
+        version: 19.3.1(react@19.3.1)
+    devDependencies:
+      '@tailwindcss/postcss':
+        specifier: ^4.1.4
+        version: 4.3.5
+      '@types/node':
+        specifier: ^22.0.0
+        version: 22.20.7
+      '@types/react':
+        specifier: ^19.3.3
+        version: 19.3.3
+      '@types/react-dom':
+        specifier: ^19.3.0
+        version: 19.3.0(@types/react@19.3.3)
+      tailwindcss:
+        specifier: ^4.1.4
+        version: 4.3.5
       typescript:
         specifier: 5.8.3
         version: 5.8.3
@@ -9062,7 +9093,7 @@ snapshots:
     transitivePeerDependencies:
       - supports-color
 
-  expo-router@5.0.7(jtbwmadwbz22h27744ml5kemfm):
+  expo-router@5.0.7(zvmj4tola4uy3plcywi27jfjoq):
     dependencies:
       '@expo/metro-runtime': 5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))
       '@expo/server': 0.6.3
@@ -9072,7 +9103,7 @@ snapshots:
       '@react-navigation/native-stack': 7.21.1(@react-navigation/native@7.5.2(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native-safe-area-context@5.11.1(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native-screens@4.31.0(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
       client-only: 0.0.1
       expo: 53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)
-      expo-constants: 17.1.8(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))
+      expo-constants: 58.0.16(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(typescript@5.8.3)
       expo-linking: 58.0.17(expo@53.0.27(@babel/core@7.29.17)(@expo/metro-runtime@5.0.4(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0)))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0))(react-native@0.79.2(@babel/core@7.29.17)(@types/react@19.0.14)(react@19.0.0))(react@19.0.0)(typescript@5.8.3)
       invariant: 2.2.4
       react-fast-compare: 3.2.4
