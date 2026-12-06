@@ -42,9 +42,9 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
               <Link
                 key={item.href}
                 href={item.href}
-                className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-slate-900 ${
+                className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-teal-700 ${
                   active
-                    ? 'bg-slate-900 text-white'
+                    ? 'bg-teal-700 text-white'
                     : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                 }`}
               >
@@ -101,9 +101,9 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
                     key={item.href}
                     href={item.href}
                     onClick={() => setMobileOpen(false)}
-                    className={`rounded-md px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-slate-900 ${
+                    className={`rounded-md px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-700 ${
                       active
-                        ? 'bg-slate-900 text-white'
+                        ? 'bg-teal-700 text-white'
                         : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
                     }`}
                   >
@@ -116,6 +116,9 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
         )}
 
         <div className="flex-1">{children}</div>
+        <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500">
+          Rozora Employer Portal • Hyperlocal Shift &amp; Escrow Operations
+        </footer>
       </div>
     </div>
   );
