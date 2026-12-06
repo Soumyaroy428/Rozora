@@ -34,6 +34,14 @@ export function registerHealthRoutes(app: FastifyInstance, deps: HealthDeps): vo
     });
   };
 
+  app.get('/', async (req, reply) => {
+    return sendSuccess(req, reply, {
+      service: 'rozora-api',
+      status: 'ok',
+      health: '/health',
+    });
+  });
+
   app.get('/api/v1/health', healthHandler);
   app.get('/health', healthHandler);
 }
