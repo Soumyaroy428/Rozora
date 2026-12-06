@@ -3,7 +3,7 @@
 import { useEffect, useState } from 'react';
 import { HttpClient } from '@rozora/api-client';
 import { Button, TextField } from '../../components/ui/form-controls';
-import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
+import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
 
 const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -78,20 +78,24 @@ export default function EmployerWalletPage() {
         </div>
       )}
       {statusMsg && (
-        <div className="mb-6 rounded-lg border border-emerald-200 bg-emerald-50 px-4 py-3 text-sm font-medium text-emerald-800">
-          {statusMsg}
+        <div className="mb-6">
+          <SuccessBanner message={statusMsg} />
         </div>
       )}
 
       <div className="grid gap-6 md:grid-cols-2">
-        <Card>
-          <div className="text-xs font-semibold text-slate-500 uppercase">Available Balance</div>
-          <div className="mt-2 text-3xl font-extrabold text-slate-900 tabular-nums">
-            {availablePaise !== null ? `₹${(availablePaise / 100).toFixed(2)}` : '—'}
+        <Card className="border-emerald-200 bg-emerald-50/50">
+          <div className="text-xs font-bold text-emerald-700 uppercase">Available Balance</div>
+          <div className="mt-2 text-3xl font-extrabold text-emerald-950 tabular-nums">
+            {availablePaise !== null
+              ? `₹${(availablePaise / 100).toFixed(2)}`
+              : loading
+                ? '...'
+                : '—'}
           </div>
-          <div className="mt-4 text-xs font-semibold text-slate-500 uppercase">Escrow Locked</div>
-          <div className="mt-1 text-xl font-bold text-indigo-600 tabular-nums">
-            {escrowPaise !== null ? `₹${(escrowPaise / 100).toFixed(2)}` : '—'}
+          <div className="mt-4 text-xs font-bold text-teal-700 uppercase">Escrow Locked</div>
+          <div className="mt-1 text-xl font-bold text-teal-800 tabular-nums">
+            {escrowPaise !== null ? `₹${(escrowPaise / 100).toFixed(2)}` : loading ? '...' : '—'}
           </div>
         </Card>
 
