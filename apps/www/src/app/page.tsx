@@ -329,7 +329,11 @@ export default function LandingPage() {
                   </li>
                 ))}
               </ul>
-              <Button variant={plan.ctaVariant as 'primary' | 'secondary' | 'outline' | 'ghost'} className="w-full" size="lg">
+              <Button
+                variant={plan.ctaVariant as 'primary' | 'secondary' | 'outline' | 'ghost'}
+                className="w-full"
+                size="lg"
+              >
                 {plan.cta}
               </Button>
             </div>
