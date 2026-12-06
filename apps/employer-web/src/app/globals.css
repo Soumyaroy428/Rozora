@@ -1,23 +1,38 @@
 @import 'tailwindcss';
 
 :root {
-  --rozora-primary: #4f46e5;
-  --rozora-primary-dark: #312e81;
+  --rozora-primary: #0f766e;
+  --rozora-primary-dark: #115e59;
+  --rozora-primary-light: #ccfbf1;
+  --rozora-accent: #f59e0b;
   --rozora-success: #10b981;
   --rozora-warning: #f59e0b;
   --rozora-danger: #ef4444;
+  --rozora-info: #0284c7;
   --rozora-bg: #f8fafc;
+  --rozora-surface: #ffffff;
+  --rozora-surface-muted: #f1f5f9;
+  --rozora-border: #e2e8f0;
   --rozora-text: #0f172a;
+  --rozora-text-muted: #475569;
+}
+
+@theme {
+  --color-brand: var(--rozora-primary);
+  --color-brand-dark: var(--rozora-primary-dark);
+  --color-surface: var(--rozora-surface);
+  --color-border-subtle: var(--rozora-border);
 }
 
 body {
   background-color: var(--rozora-bg);
   color: var(--rozora-text);
   font-family:
-    'Inter',
+    'DM Sans',
     system-ui,
     -apple-system,
     sans-serif;
+  -webkit-font-smoothing: antialiased;
 }
 
 h1,
@@ -29,6 +44,7 @@ h4 {
     system-ui,
     -apple-system,
     sans-serif;
+  letter-spacing: -0.015em;
 }
 
 .tabular-nums {
