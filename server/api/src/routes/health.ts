@@ -1,4 +1,4 @@
-import type { FastifyInstance } from 'fastify';
+import type { FastifyInstance, FastifyReply, FastifyRequest } from 'fastify';
 import { sendError, sendSuccess } from '../lib/response.js';
 
 export interface HealthDeps {
@@ -7,7 +7,7 @@ export interface HealthDeps {
 }
 
 export function registerHealthRoutes(app: FastifyInstance, deps: HealthDeps): void {
-  app.get('/api/v1/health', async (req, reply) => {
+  const healthHandler = async (req: FastifyRequest, reply: FastifyReply) => {
     const [pgResult, redisResult] = await Promise.allSettled([
       deps.checkPostgres(),
       deps.checkRedis(),
@@ -32,5 +32,8 @@ export function registerHealthRoutes(app: FastifyInstance, deps: HealthDeps): vo
       redis,
       timestamp: new Date().toISOString(),
     });
-  });
+  };
+
+  app.get('/api/v1/health', healthHandler);
+  app.get('/health', healthHandler);
 }
