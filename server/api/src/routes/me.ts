@@ -9,6 +9,10 @@ const storeIdParamsSchema = z.object({
   storeId: z.string().uuid(),
 });
 
+const updateMeSchema = z.object({
+  fullName: z.string().trim().min(2).max(120),
+});
+
 export function registerProtectedRoutes(
   app: FastifyInstance,
   prisma: PrismaClient,
@@ -19,6 +23,22 @@ export function registerProtectedRoutes(
   app.get('/api/v1/me', { preHandler: [requireAuth] }, async (req, reply) => {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.sub },
+      select: {
+        id: true,
+        role: true,
+        phone: true,
+        fullName: true,
+        kycStatus: true,
+      },
+    });
+    return sendSuccess(req, reply, { user }, 200);
+  });
+
+  app.patch('/api/v1/me', { preHandler: [requireAuth] }, async (req, reply) => {
+    const body = updateMeSchema.parse(req.body);
+    const user = await prisma.user.update({
+      where: { id: req.user!.sub },
+      data: { fullName: body.fullName },
       select: {
         id: true,
         role: true,

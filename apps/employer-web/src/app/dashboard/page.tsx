@@ -1,7 +1,6 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
 import { PLATFORM_FEE_RATE } from '@rozora/constants';
 import { createShiftFormSchema } from '@rozora/validation';
 import { Button, SelectField, TextField } from '../../components/ui/form-controls';
@@ -13,9 +12,7 @@ import {
   SkeletonCard,
   SuccessBanner,
 } from '../../components/ui/primitives';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+import { apiRequest } from '../../lib/api';
 
 interface StoreItem {
   id: string;
@@ -79,9 +76,9 @@ export default function EmployerDashboardPage() {
     setLoading(true);
     try {
       const [storesRes, walletRes, shiftsRes] = await Promise.all([
-        http.request<{ stores: StoreItem[] }>('/api/v1/employer/stores'),
-        http.request<{ availablePaise: number }>('/api/v1/employer/wallet'),
-        http.request<{ shifts: ShiftItem[] }>('/api/v1/employer/shifts'),
+        apiRequest<{ stores: StoreItem[] }>('/api/v1/employer/stores'),
+        apiRequest<{ availablePaise: number }>('/api/v1/employer/wallet'),
+        apiRequest<{ shifts: ShiftItem[] }>('/api/v1/employer/shifts'),
       ]);
       setStores(storesRes.stores);
       setShifts(shiftsRes.shifts);
@@ -129,7 +126,7 @@ export default function EmployerDashboardPage() {
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `shift-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      const res = await http.request<{ shift: ShiftItem }>('/api/v1/shifts', {
+      const res = await apiRequest<{ shift: ShiftItem }>('/api/v1/shifts', {
         method: 'POST',
         headers: {
           'Idempotency-Key': idempotencyKey,
@@ -177,7 +174,7 @@ export default function EmployerDashboardPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await http.request<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}`, {
+      const res = await apiRequest<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}`, {
         method: 'PATCH',
         body: JSON.stringify({
           title: trimmedTitle,
@@ -197,7 +194,7 @@ export default function EmployerDashboardPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await http.request<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}/cancel`, {
+      const res = await apiRequest<{ shift: ShiftItem }>(`/api/v1/shifts/${shiftId}/cancel`, {
         method: 'POST',
       });
       setShifts((prev) => prev.map((s) => (s.id === shiftId ? res.shift : s)));

@@ -1,19 +1,17 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
+import { useEffect, useState } from 'react';
 import { DEFAULT_GEOFENCE_RADIUS_M } from '@rozora/constants';
 import { phoneSchema } from '@rozora/validation';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+import { apiRequest, getSession, saveSession, type EmployerSession } from '../../lib/api';
 
 export default function EmployerOnboardingPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [otpSent, setOtpSent] = useState(false);
+  const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('+91');
   const [otp, setOtp] = useState('');
 
@@ -29,6 +27,14 @@ export default function EmployerOnboardingPage() {
   const [error, setError] = useState<string | null>(null);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
+  useEffect(() => {
+    const existing = getSession();
+    if (existing) {
+      setStep(2);
+      setStatusMsg('Account verified. Now register your first store.');
+    }
+  }, []);
+
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
@@ -39,9 +45,9 @@ export default function EmployerOnboardingPage() {
     }
     setLoading(true);
     try {
-      await http.request('/api/v1/auth/otp/request', {
+      await apiRequest('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: parsed.data }),
+        body: JSON.stringify({ phone: parsed.data, role: 'EMPLOYER' }),
       });
       setOtpSent(true);
       setStatusMsg('OTP sent to your mobile number.');
@@ -61,11 +67,24 @@ export default function EmployerOnboardingPage() {
     }
     setLoading(true);
     try {
-      const res = await http.request<{ accessToken: string }>('/api/v1/auth/otp/verify', {
+      const res = await apiRequest<EmployerSession>('/api/v1/auth/otp/verify', {
         method: 'POST',
         body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
       });
-      http.setToken(res.accessToken);
+      saveSession(res);
+      if (fullName.trim().length >= 2) {
+        try {
+          const profile = await apiRequest<{ user: EmployerSession['user'] }>('/api/v1/me', {
+            method: 'PATCH',
+            body: JSON.stringify({ fullName: fullName.trim() }),
+          });
+          if (profile.user) {
+            saveSession({ ...res, user: profile.user });
+          }
+        } catch {
+          // Non-fatal if profile name save fails
+        }
+      }
       setStatusMsg('Account verified. Now register your first store.');
       setStep(2);
     } catch (err) {
@@ -127,7 +146,7 @@ export default function EmployerOnboardingPage() {
       };
       if (trimmedGstin) payload.gstin = trimmedGstin;
 
-      await http.request('/api/v1/employer/stores', {
+      await apiRequest('/api/v1/employer/stores', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -176,6 +195,13 @@ export default function EmployerOnboardingPage() {
               <h2 className="text-lg font-bold text-slate-900">
                 Step 1: Register or Sign In with Phone
               </h2>
+              <TextField
+                id="onboard-full-name"
+                label="Owner or Business Name (Optional)"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Rajesh Store Pvt Ltd"
+              />
               <TextField
                 id="onboard-phone"
                 label="Mobile Number (+91)"

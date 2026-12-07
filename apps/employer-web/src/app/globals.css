@@ -5,12 +5,13 @@
   --rozora-primary-dark: #115e59;
   --rozora-primary-light: #ccfbf1;
   --rozora-accent: #f59e0b;
+  --rozora-accent-dark: #b45309;
   --rozora-success: #10b981;
   --rozora-warning: #f59e0b;
   --rozora-danger: #ef4444;
   --rozora-info: #0284c7;
-  --rozora-bg: #f8fafc;
-  --rozora-surface: #ffffff;
+  --rozora-bg: #ffffff;
+  --rozora-surface: #f8fafc;
   --rozora-surface-muted: #f1f5f9;
   --rozora-border: #e2e8f0;
   --rozora-text: #0f172a;
@@ -20,18 +21,28 @@
 @theme {
   --color-brand: var(--rozora-primary);
   --color-brand-dark: var(--rozora-primary-dark);
+  --color-brand-light: var(--rozora-primary-light);
+  --color-accent: var(--rozora-accent);
+  --color-accent-dark: var(--rozora-accent-dark);
+  --color-success: var(--rozora-success);
   --color-surface: var(--rozora-surface);
+  --color-surface-muted: var(--rozora-surface-muted);
   --color-border-subtle: var(--rozora-border);
+  --color-text: var(--rozora-text);
+  --color-text-muted: var(--rozora-text-muted);
+  --font-sans: var(--font-dm-sans), 'DM Sans', system-ui, -apple-system, sans-serif;
+  --font-heading:
+    var(--font-plus-jakarta-sans), 'Plus Jakarta Sans', system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
 }
 
 body {
   background-color: var(--rozora-bg);
   color: var(--rozora-text);
-  font-family:
-    'DM Sans',
-    system-ui,
-    -apple-system,
-    sans-serif;
+  font-family: var(--font-sans);
   -webkit-font-smoothing: antialiased;
 }
 
@@ -39,12 +50,12 @@ h1,
 h2,
 h3,
 h4 {
-  font-family:
-    'Plus Jakarta Sans',
-    system-ui,
-    -apple-system,
-    sans-serif;
-  letter-spacing: -0.015em;
+  font-family: var(--font-heading);
+  letter-spacing: -0.02em;
+}
+
+.section {
+  @apply relative px-6 py-20 mx-auto max-w-7xl;
 }
 
 .tabular-nums {

@@ -1,37 +1,59 @@
 'use client';
 
 import Link from 'next/link';
-import { useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
+import { useRouter, useSearchParams } from 'next/navigation';
+import { Suspense, useEffect, useState } from 'react';
 import { phoneSchema } from '@rozora/validation';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
+import { apiRequest, getSession, saveSession, type EmployerSession } from '../../lib/api';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+type AuthMode = 'signin' | 'register';
 
-export default function EmployerLoginPage() {
+function EmployerLoginContent() {
+  const router = useRouter();
+  const searchParams = useSearchParams();
+  const initialMode: AuthMode = searchParams.get('mode') === 'register' ? 'register' : 'signin';
+
+  const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('+91');
   const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp' | 'signed-in'>('phone');
+  const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [fieldError, setFieldError] = useState<string | undefined>(undefined);
+  const [existingSession, setExistingSession] = useState<EmployerSession | null>(null);
+
+  useEffect(() => {
+    setMode(searchParams.get('mode') === 'register' ? 'register' : 'signin');
+  }, [searchParams]);
+
+  useEffect(() => {
+    setExistingSession(getSession());
+  }, []);
 
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
+
+    if (mode === 'register' && fullName.trim().length < 2) {
+      setFieldError('Enter your name or business name (at least 2 characters)');
+      return;
+    }
+
     const parsed = phoneSchema.safeParse(phone.trim());
     if (!parsed.success) {
       setFieldError(parsed.error.issues[0]?.message ?? 'Invalid phone number');
       return;
     }
+
     setFieldError(undefined);
     setLoading(true);
     try {
-      await http.request('/api/v1/auth/otp/request', {
+      await apiRequest('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: parsed.data }),
+        body: JSON.stringify({ phone: parsed.data, role: 'EMPLOYER' }),
       });
       setStep('otp');
     } catch (err) {
@@ -48,15 +70,33 @@ export default function EmployerLoginPage() {
       setFieldError('Enter the 6-digit OTP');
       return;
     }
+
     setFieldError(undefined);
     setLoading(true);
     try {
-      const res = await http.request<{ accessToken: string }>('/api/v1/auth/otp/verify', {
+      const res = await apiRequest<EmployerSession>('/api/v1/auth/otp/verify', {
         method: 'POST',
         body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
       });
-      http.setToken(res.accessToken);
-      setStep('signed-in');
+      saveSession(res);
+
+      if (mode === 'register' && fullName.trim().length >= 2) {
+        try {
+          const profile = await apiRequest<{ user: EmployerSession['user'] }>('/api/v1/me', {
+            method: 'PATCH',
+            body: JSON.stringify({ fullName: fullName.trim() }),
+          });
+          if (profile.user) {
+            saveSession({ ...res, user: profile.user });
+          }
+        } catch {
+          // Keep verified session even if optional profile name save fails
+        }
+        router.push('/onboarding');
+        return;
+      }
+
+      router.push('/dashboard');
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Invalid OTP');
     } finally {
@@ -66,11 +106,89 @@ export default function EmployerLoginPage() {
 
   return (
     <main className="mx-auto max-w-md px-6 py-12">
+      <div className="mb-6 flex items-center justify-between">
+        <Link href="/" className="text-sm font-semibold text-teal-700 hover:underline">
+          ← Back to Rozora
+        </Link>
+        <Badge tone="neutral">Employer Portal</Badge>
+      </div>
+
+      {existingSession && (
+        <div className="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
+          <p className="font-semibold">
+            Already signed in as{' '}
+            {existingSession.user?.fullName ?? existingSession.user?.phone ?? 'Employer'}
+          </p>
+          <div className="mt-2 flex gap-3">
+            <Link href="/dashboard" className="font-semibold text-teal-800 underline">
+              Go to Dashboard →
+            </Link>
+          </div>
+        </div>
+      )}
+
       <Card>
+        <div className="mb-6 grid grid-cols-2 rounded-lg bg-slate-100 p-1">
+          <button
+            type="button"
+            onClick={() => {
+              setMode('signin');
+              setStep('phone');
+              setError(null);
+              setFieldError(undefined);
+            }}
+            className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
+              mode === 'signin'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            Sign In
+          </button>
+          <button
+            type="button"
+            onClick={() => {
+              setMode('register');
+              setStep('phone');
+              setError(null);
+              setFieldError(undefined);
+            }}
+            className={`cursor-pointer rounded-md px-3 py-2 text-sm font-semibold transition-colors ${
+              mode === 'register'
+                ? 'bg-white text-slate-900 shadow-xs'
+                : 'text-slate-600 hover:text-slate-900'
+            }`}
+          >
+            New Registration
+          </button>
+        </div>
+
         {step === 'phone' && (
           <form onSubmit={handleRequestOtp} className="grid gap-4">
-            <h1 className="text-xl font-bold text-slate-900">Employer Sign In</h1>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">
+                {mode === 'register' ? 'Create Employer Account' : 'Employer Sign In'}
+              </h1>
+              <p className="mt-1 text-xs text-slate-500">
+                {mode === 'register'
+                  ? 'Register with your phone to set up your store and start hiring.'
+                  : 'Enter your registered +91 mobile number to access your dashboard.'}
+              </p>
+            </div>
+
             {error && <ErrorBanner message={error} />}
+
+            {mode === 'register' && (
+              <TextField
+                id="employer-full-name"
+                label="Owner or Business Name"
+                value={fullName}
+                onChange={(e) => setFullName(e.target.value)}
+                placeholder="Rajesh Store Pvt Ltd"
+                required
+              />
+            )}
+
             <TextField
               id="employer-phone"
               label="Mobile Number (+91)"
@@ -78,22 +196,27 @@ export default function EmployerLoginPage() {
               onChange={(e) => setPhone(e.target.value)}
               placeholder="+919830011223"
               error={fieldError}
+              required
             />
+
             <Button type="submit" disabled={loading}>
-              {loading ? 'Sending OTP...' : 'Send OTP'}
+              {loading
+                ? 'Sending OTP...'
+                : mode === 'register'
+                  ? 'Send OTP & Continue'
+                  : 'Send OTP'}
             </Button>
-            <p className="text-xs text-slate-500">
-              New to Rozora?{' '}
-              <Link href="/onboarding" className="font-semibold text-teal-700 hover:underline">
-                Start Employer Onboarding →
-              </Link>
-            </p>
           </form>
         )}
 
         {step === 'otp' && (
           <form onSubmit={handleVerifyOtp} className="grid gap-4">
-            <h1 className="text-xl font-bold text-slate-900">Verify OTP</h1>
+            <div>
+              <h1 className="text-xl font-bold text-slate-900">Verify 6-Digit OTP</h1>
+              <p className="mt-1 text-xs text-slate-500">
+                Sent to <span className="font-mono font-semibold text-slate-700">{phone}</span>
+              </p>
+            </div>
             {error && <ErrorBanner message={error} />}
             <TextField
               id="employer-otp"
@@ -102,10 +225,15 @@ export default function EmployerLoginPage() {
               onChange={(e) => setOtp(e.target.value)}
               placeholder="123456"
               error={fieldError}
+              required
             />
             <div className="flex gap-2">
               <Button type="submit" disabled={loading} className="flex-1">
-                {loading ? 'Verifying...' : 'Verify & Continue'}
+                {loading
+                  ? 'Verifying...'
+                  : mode === 'register'
+                    ? 'Verify & Set Up Store'
+                    : 'Verify & Open Dashboard'}
               </Button>
               <Button
                 type="button"
@@ -115,6 +243,7 @@ export default function EmployerLoginPage() {
                   setStep('phone');
                   setOtp('');
                   setError(null);
+                  setFieldError(undefined);
                 }}
               >
                 Change Number
@@ -122,33 +251,21 @@ export default function EmployerLoginPage() {
             </div>
           </form>
         )}
-
-        {step === 'signed-in' && (
-          <div className="grid gap-4">
-            <Badge tone="success">Authenticated</Badge>
-            <div>
-              <h1 className="text-xl font-bold text-slate-900">Session Active</h1>
-              <p className="mt-1 text-sm text-slate-600">
-                Signed in as <span className="font-mono font-semibold">{phone}</span>.
-              </p>
-            </div>
-            <div className="flex flex-wrap gap-2">
-              <Link
-                href="/dashboard"
-                className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800"
-              >
-                Go to Dashboard
-              </Link>
-              <Link
-                href="/stores"
-                className="rounded-lg border border-slate-300 bg-white px-4 py-2 text-sm font-semibold text-slate-900 hover:bg-slate-50"
-              >
-                Stores &amp; QR
-              </Link>
-            </div>
-          </div>
-        )}
       </Card>
     </main>
+  );
+}
+
+export default function EmployerLoginPage() {
+  return (
+    <Suspense
+      fallback={
+        <main className="mx-auto max-w-md px-6 py-12">
+          <div className="h-64 animate-pulse rounded-xl border border-slate-200 bg-white" />
+        </main>
+      }
+    >
+      <EmployerLoginContent />
+    </Suspense>
   );
 }

@@ -91,7 +91,17 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     .filter(Boolean);
 
   await app.register(cors, {
-    origin: allowedOrigins.length > 0 ? allowedOrigins : false,
+    origin: (origin, cb) => {
+      if (!origin) {
+        cb(null, true);
+        return;
+      }
+      const isAllowed =
+        allowedOrigins.includes(origin) ||
+        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
+        /^http:\/\/localhost:\d+$/i.test(origin);
+      cb(null, isAllowed);
+    },
     credentials: true,
   });
 

@@ -1,13 +1,10 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
 import { DEFAULT_GEOFENCE_RADIUS_M, QR_TOTP_PERIOD_SECONDS } from '@rozora/constants';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, EmptyState, ErrorBanner } from '../../components/ui/primitives';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+import { apiRequest } from '../../lib/api';
 
 interface StoreItem {
   id: string;
@@ -70,7 +67,7 @@ export default function EmployerStoresPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await http.request<{ stores: StoreItem[] }>('/api/v1/employer/stores');
+      const res = await apiRequest<{ stores: StoreItem[] }>('/api/v1/employer/stores');
       setStores(res.stores);
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to load stores');
@@ -131,7 +128,7 @@ export default function EmployerStoresPage() {
       };
       if (trimmedGstin) payload.gstin = trimmedGstin;
 
-      const res = await http.request<{ store: StoreItem }>('/api/v1/employer/stores', {
+      const res = await apiRequest<{ store: StoreItem }>('/api/v1/employer/stores', {
         method: 'POST',
         body: JSON.stringify(payload),
       });
@@ -149,7 +146,7 @@ export default function EmployerStoresPage() {
   async function handleFetchQr(store: StoreItem) {
     setError(null);
     try {
-      const res = await http.request<{ totpCode: string }>(
+      const res = await apiRequest<{ totpCode: string }>(
         `/api/v1/employer/stores/${store.id}/qr-seed`,
       );
       setQrCode(res.totpCode);
@@ -203,7 +200,7 @@ export default function EmployerStoresPage() {
       };
       if (trimmedGstin) payload.gstin = trimmedGstin;
 
-      const res = await http.request<{ store: StoreItem }>(`/api/v1/employer/stores/${storeId}`, {
+      const res = await apiRequest<{ store: StoreItem }>(`/api/v1/employer/stores/${storeId}`, {
         method: 'PATCH',
         body: JSON.stringify(payload),
       });

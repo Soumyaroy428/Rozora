@@ -1,12 +1,9 @@
 'use client';
 
 import { useEffect, useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+import { apiRequest } from '../../lib/api';
 
 export default function EmployerWalletPage() {
   const [availablePaise, setAvailablePaise] = useState<number | null>(null);
@@ -24,7 +21,7 @@ export default function EmployerWalletPage() {
     setError(null);
     setLoading(true);
     try {
-      const res = await http.request<{ availablePaise: number; escrowPaise: number }>(
+      const res = await apiRequest<{ availablePaise: number; escrowPaise: number }>(
         '/api/v1/employer/wallet',
       );
       setAvailablePaise(res.availablePaise);
@@ -51,7 +48,7 @@ export default function EmployerWalletPage() {
         typeof crypto !== 'undefined' && typeof crypto.randomUUID === 'function'
           ? crypto.randomUUID()
           : `topup-${Date.now()}-${Math.random().toString(36).slice(2, 10)}`;
-      await http.request('/api/v1/wallet/topup', {
+      await apiRequest('/api/v1/wallet/topup', {
         method: 'POST',
         headers: {
           'Idempotency-Key': idempotencyKey,
