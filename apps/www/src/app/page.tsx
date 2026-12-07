@@ -3,7 +3,6 @@ import { Nav } from '@/components/nav';
 import { Footer } from '@/components/footer';
 import { Button } from '@/components/button';
 import { FeatureCard } from '@/components/feature-card';
-import { Stat } from '@/components/stat';
 import { Testimonial } from '@/components/testimonial';
 
 export default function LandingPage() {
