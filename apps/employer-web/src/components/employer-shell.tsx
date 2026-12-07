@@ -5,10 +5,11 @@ import { usePathname } from 'next/navigation';
 import { useEffect, useState } from 'react';
 
 const NAV_ITEMS = [
+  { href: '/', label: 'Home' },
   { href: '/dashboard', label: 'Dashboard' },
   { href: '/stores', label: 'Stores & QR' },
   { href: '/wallet', label: 'Wallet' },
-  { href: '/', label: 'Account' },
+  { href: '/login', label: 'Account' },
 ];
 
 export function EmployerShell({ children }: { children: React.ReactNode }) {
@@ -78,7 +79,7 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
           </div>
           <div className="flex items-center gap-3 text-sm">
             <Link
-              href="/"
+              href="/login"
               className="rounded-md border border-slate-200 px-3 py-1.5 font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-slate-900"
             >
               Account
