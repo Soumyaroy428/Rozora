@@ -22,6 +22,7 @@ export default function LandingPage() {
 
         <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="lg:pr-16">
+            <img src="/logo.png" alt="Rozora" className="h-10 w-auto mb-6" />
             <div className="inline-flex items-center gap-2 rounded-lg bg-brand-light px-3 py-1.5 mb-6 text-xs font-semibold text-brand uppercase tracking-wider">
               Trusted workforce operations
             </div>

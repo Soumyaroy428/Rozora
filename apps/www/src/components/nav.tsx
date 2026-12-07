@@ -35,9 +35,7 @@ export function Nav() {
       <div className="section px-8 py-4">
         <div className="flex flex-wrap items-center justify-between gap-4">
           <Link href="/" className="flex items-center gap-2">
-            <div className="flex h-8 w-8 items-center justify-center rounded-lg bg-brand text-white font-heading font-bold text-sm shadow-lg shadow-brand/30">
-              R
-            </div>
+            <img src="/logo.png" alt="Rozora" className="h-8 w-auto" />
             <span className="font-heading font-bold text-lg tracking-tight text-text">Rozora</span>
           </Link>
 
