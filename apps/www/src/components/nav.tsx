@@ -5,8 +5,7 @@ import Link from 'next/link';
 import { Button } from './button';
 
 const EMPLOYER_URL =
-  process.env.NEXT_PUBLIC_EMPLOYER_URL ??
-  'https://employer-8by0434wv-soumyaroy428s-projects.vercel.app';
+  process.env.NEXT_PUBLIC_EMPLOYER_URL ?? 'https://employer-web-alpha.vercel.app';
 
 const links = [
   { name: 'Product', href: '#features' },

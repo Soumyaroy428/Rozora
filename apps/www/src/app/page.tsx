@@ -6,8 +6,7 @@ import { FeatureCard } from '@/components/feature-card';
 import { Testimonial } from '@/components/testimonial';
 
 const EMPLOYER_URL =
-  process.env.NEXT_PUBLIC_EMPLOYER_URL ??
-  'https://employer-8by0434wv-soumyaroy428s-projects.vercel.app';
+  process.env.NEXT_PUBLIC_EMPLOYER_URL ?? 'https://employer-web-alpha.vercel.app';
 
 export default function LandingPage() {
   return (
