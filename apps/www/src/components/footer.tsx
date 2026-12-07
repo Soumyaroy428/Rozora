@@ -12,12 +12,13 @@ export function Footer() {
       <div className="section px-8">
         <div className="grid grid-cols-2 md:grid-cols-4 lg:grid-cols-5 gap-8 mb-16">
           <div className="col-span-2 md:col-span-1">
-            <div className="flex items-center gap-2 mb-6">
-              <img src="/logo.png" alt="Rozora" className="h-6 w-auto" />
-              <span className="font-heading font-bold text-lg tracking-tight text-text">
-                Rozora
-              </span>
-            </div>
+            <Link href="/" className="inline-block mb-6">
+              <img
+                src="/logo.png"
+                alt="Rozora — Find Work Near You"
+                className="h-10 w-auto object-contain"
+              />
+            </Link>
             <p className="text-sm max-w-xs leading-relaxed">
               The trusted workforce operations platform for hiring verified staff, managing shifts,
               and paying workers instantly.

@@ -18,6 +18,11 @@ export default function LandingPage() {
 
         <div className="mx-auto max-w-7xl grid grid-cols-1 lg:grid-cols-2 gap-12 lg:gap-16 items-center">
           <div className="lg:pr-12">
+            <img
+              src="/logo.png"
+              alt="Rozora — Find Work Near You"
+              className="h-14 w-auto mb-6 object-contain"
+            />
             <div className="inline-flex items-center gap-2 rounded-lg bg-brand-light px-3 py-1.5 mb-6 text-xs font-semibold text-brand uppercase tracking-wider">
               Trusted workforce operations
             </div>

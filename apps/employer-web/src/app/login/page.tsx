@@ -113,6 +113,16 @@ function EmployerLoginContent() {
         <Badge tone="neutral">Employer Portal</Badge>
       </div>
 
+      <div className="mb-6 flex justify-center">
+        <Link href="/">
+          <img
+            src="/logo.png"
+            alt="Rozora — Find Work Near You"
+            className="h-12 w-auto object-contain"
+          />
+        </Link>
+      </div>
+
       {existingSession && (
         <div className="mb-6 rounded-xl border border-teal-200 bg-teal-50 p-4 text-sm text-teal-900">
           <p className="font-semibold">

@@ -69,8 +69,11 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
         className="hidden border-r border-slate-200 bg-white md:flex md:w-56 md:shrink-0 md:flex-col"
       >
         <div className="border-b border-slate-200 px-5 py-4">
-          <Link href="/" className="text-base font-extrabold tracking-tight text-teal-800">
-            ROZORA EMPLOYER
+          <Link href="/" className="flex items-center gap-2">
+            <img src="/logo.png" alt="Rozora" className="h-9 w-auto object-contain" />
+            <span className="rounded bg-teal-50 px-1.5 py-0.5 text-[10px] font-bold tracking-wider text-teal-800 uppercase">
+              Employer
+            </span>
           </Link>
         </div>
         <nav className="flex flex-1 flex-col gap-1 p-3">
@@ -106,11 +109,8 @@ export function EmployerShell({ children }: { children: React.ReactNode }) {
             >
               {mobileOpen ? 'Close' : 'Menu'}
             </button>
-            <Link
-              href="/"
-              className="text-base font-extrabold tracking-tight text-teal-800 md:hidden"
-            >
-              ROZORA EMPLOYER
+            <Link href="/" className="flex items-center gap-1.5 md:hidden">
+              <img src="/logo.png" alt="Rozora Employer" className="h-8 w-auto object-contain" />
             </Link>
           </div>
           <div className="flex items-center gap-3 text-sm">

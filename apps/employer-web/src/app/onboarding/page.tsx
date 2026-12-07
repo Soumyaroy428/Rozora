@@ -162,6 +162,16 @@ export default function EmployerOnboardingPage() {
   return (
     <main className="mx-auto max-w-2xl px-6 py-10">
       <div className="mb-8">
+        <div className="mb-5 flex items-center justify-between">
+          <Link href="/" className="inline-flex items-center">
+            <img
+              src="/logo.png"
+              alt="Rozora — Find Work Near You"
+              className="h-10 w-auto object-contain"
+            />
+          </Link>
+          <Badge tone="neutral">Employer Setup</Badge>
+        </div>
         <div className="flex items-center gap-2">
           <Badge tone={step >= 1 ? 'success' : 'neutral'}>1. Account</Badge>
           <span className="text-slate-300">→</span>
