@@ -82,6 +82,12 @@ export default function EmployerLoginPage() {
             <Button type="submit" disabled={loading}>
               {loading ? 'Sending OTP...' : 'Send OTP'}
             </Button>
+            <p className="text-xs text-slate-500">
+              New to Rozora?{' '}
+              <Link href="/onboarding" className="font-semibold text-teal-700 hover:underline">
+                Start Employer Onboarding →
+              </Link>
+            </p>
           </form>
         )}
 

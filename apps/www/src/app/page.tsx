@@ -5,6 +5,10 @@ import { Button } from '@/components/button';
 import { FeatureCard } from '@/components/feature-card';
 import { Testimonial } from '@/components/testimonial';
 
+const EMPLOYER_URL =
+  process.env.NEXT_PUBLIC_EMPLOYER_URL ??
+  'https://employer-pen69fzgy-soumyaroy428s-projects.vercel.app';
+
 export default function LandingPage() {
   return (
     <div className="flex flex-col min-h-screen bg-[#ffffff] text-slate-900">
@@ -30,12 +34,16 @@ export default function LandingPage() {
               platform.
             </p>
             <div className="flex flex-wrap items-center gap-4 mb-10">
-              <Button variant="primary" size="lg" className="shadow-lg shadow-brand/25">
-                Get started free
-              </Button>
-              <Button variant="outline" size="lg">
-                See how it works
-              </Button>
+              <a href={`${EMPLOYER_URL}/onboarding`}>
+                <Button variant="primary" size="lg" className="shadow-lg shadow-brand/25">
+                  Get started free
+                </Button>
+              </a>
+              <a href="#how-it-works">
+                <Button variant="outline" size="lg">
+                  See how it works
+                </Button>
+              </a>
             </div>
             <div className="flex items-center gap-4 text-sm text-text-muted">
               <span className="flex items-center gap-1">

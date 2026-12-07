@@ -4,6 +4,10 @@ import { useState, useEffect } from 'react';
 import Link from 'next/link';
 import { Button } from './button';
 
+const EMPLOYER_URL =
+  process.env.NEXT_PUBLIC_EMPLOYER_URL ??
+  'https://employer-pen69fzgy-soumyaroy428s-projects.vercel.app';
+
 const links = [
   { name: 'Product', href: '#features' },
   { name: 'For Employers', href: '#employers' },
@@ -59,16 +63,16 @@ export function Nav() {
           </div>
 
           <div className="flex items-center gap-3">
-            <Link href="/signin" className="hidden sm:inline">
+            <a href={`${EMPLOYER_URL}/login`} className="hidden sm:inline">
               <Button variant="ghost" size="sm">
                 Sign in
               </Button>
-            </Link>
-            <Link href="#get-started">
+            </a>
+            <a href={`${EMPLOYER_URL}/onboarding`}>
               <Button variant="primary" size="sm">
                 Get started
               </Button>
-            </Link>
+            </a>
           </div>
 
           <button
@@ -117,18 +121,18 @@ export function Nav() {
               </Link>
             ))}
             <div className="grid grid-cols-2 gap-4">
-              <Link
-                href="/signin"
+              <a
+                href={`${EMPLOYER_URL}/login`}
                 className="px-4 py-3 text-sm font-medium text-text border border-border-subtle rounded-xl hover:bg-surface text-center"
               >
                 Sign in
-              </Link>
-              <Link
-                href="#get-started"
+              </a>
+              <a
+                href={`${EMPLOYER_URL}/onboarding`}
                 className="px-4 py-3 text-sm font-medium text-white bg-brand rounded-xl hover:bg-brand-dark text-center"
               >
                 Get started
-              </Link>
+              </a>
             </div>
           </div>
         </div>
