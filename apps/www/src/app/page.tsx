@@ -7,7 +7,7 @@ import { Testimonial } from '@/components/testimonial';
 
 const EMPLOYER_URL =
   process.env.NEXT_PUBLIC_EMPLOYER_URL ??
-  'https://employer-pen69fzgy-soumyaroy428s-projects.vercel.app';
+  'https://employer-8by0434wv-soumyaroy428s-projects.vercel.app';
 
 export default function LandingPage() {
   return (
