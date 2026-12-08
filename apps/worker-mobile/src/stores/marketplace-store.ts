@@ -58,7 +58,7 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     set({ loading: true, error: null });
     try {
       await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
-      await get().loadNearbyShifts(22.5726, 88.4320);
+      await get().loadNearbyShifts(22.5726, 88.432);
     } catch (err) {
       set({ error: err instanceof Error ? err.message : 'Failed to claim shift' });
     } finally {
