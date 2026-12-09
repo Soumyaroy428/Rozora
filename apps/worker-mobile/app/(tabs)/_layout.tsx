@@ -86,6 +86,15 @@ export default function WorkerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="profile"
+        options={{
+          title: 'My Profile',
+          tabBarLabel: 'Profile',
+          tabBarAccessibilityLabel: 'Profile tab',
+          tabBarIcon: ({ focused }) => <TabBadgeIcon label="P" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="kyc"
         options={{
           title: 'KYC Verification',
