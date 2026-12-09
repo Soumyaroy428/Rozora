@@ -1,6 +1,6 @@
 import { create } from 'zustand';
-import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
+import { clearSessionTokens, logoutSession, saveSessionTokens } from '../lib/auth';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -19,7 +19,7 @@ interface AuthState {
   setError: (value: string | null) => void;
   requestOtp: () => Promise<void>;
   verifyOtp: () => Promise<boolean>;
-  logout: () => void;
+  logout: () => Promise<void>;
 }
 
 export const useAuthStore = create<AuthState>((set, get) => ({
@@ -40,9 +40,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { phone } = get();
     set({ loading: true, error: null });
     try {
-      await http.request('/api/v1/auth/otp/request', {
+      await http.request('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: phone.trim() }),
+        body: JSON.stringify({ phone: phone.trim(), role: 'WORKER' }),
       });
       set({ step: 'otp' });
     } catch (err) {
@@ -56,11 +56,17 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     const { phone, otp } = get();
     set({ loading: true, error: null });
     try {
-      const res = await http.request<{ accessToken: string }>('/api/v1/auth/otp/verify', {
-        method: 'POST',
-        body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
+      const res = await http.request<{ accessToken: string; refreshToken: string }>(
+        '/api/v1/auth/otp/verify',
+        {
+          method: 'POST',
+          body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
+        },
+      );
+      await saveSessionTokens({
+        accessToken: res.accessToken,
+        refreshToken: res.refreshToken,
       });
-      await SecureStore.setItemAsync('rozora_access_token', res.accessToken);
       http.setToken(res.accessToken);
       set({ step: 'authed', accessToken: res.accessToken });
       return true;
@@ -72,9 +78,9 @@ export const useAuthStore = create<AuthState>((set, get) => ({
     }
   },
 
-  logout: () => {
-    SecureStore.deleteItemAsync('rozora_access_token');
-    http.setToken(null);
+  logout: async () => {
+    await logoutSession(http);
+    await clearSessionTokens();
     set({ step: 'phone', accessToken: null, phone: '+91', otp: '' });
   },
 }));

@@ -1,9 +1,10 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import { SafeAreaView } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
-import { ROZORA_COLORS } from '@rozora/constants';
+import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -84,78 +85,58 @@ export default function WorkerAttendanceScreen() {
   }
 
   return (
-    <ScrollView
-      contentContainerStyle={{
-        padding: 20,
-        backgroundColor: ROZORA_COLORS.background,
-        flexGrow: 1,
-      }}
-    >
-      <Text
-        style={{ fontSize: 22, fontWeight: '800', color: ROZORA_COLORS.text, marginBottom: 16 }}
-      >
-        Shift Attendance
-      </Text>
+    <SafeAreaView style={mobileStyles.safeArea} edges={['left', 'right']}>
+      <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
+        <Text style={MOBILE_TYPOGRAPHY.title}>Shift Attendance</Text>
 
-      {error && (
-        <Text style={{ color: ROZORA_COLORS.danger, marginBottom: 12, fontWeight: '600' }}>
-          {error}
-        </Text>
-      )}
-      {statusMsg && (
-        <Text style={{ color: ROZORA_COLORS.success, marginBottom: 12, fontWeight: '600' }}>
-          {statusMsg}
-        </Text>
-      )}
-      {loading && <ActivityIndicator color={ROZORA_COLORS.primary} style={{ marginBottom: 12 }} />}
+        {error && <Text style={mobileStyles.errorText}>{error}</Text>}
+        {statusMsg && <Text style={mobileStyles.successText}>{statusMsg}</Text>}
+        {loading && <ActivityIndicator color={ROZORA_COLORS.primary} />}
 
-      <View style={{ gap: 12 }}>
-        <TextInput
-          value={bookingId}
-          onChangeText={setBookingId}
-          placeholder="Booking UUID"
-          style={{
-            borderWidth: 1,
-            borderColor: ROZORA_COLORS.border,
-            padding: 12,
-            borderRadius: 8,
-          }}
-        />
-        <TextInput
-          value={qrToken}
-          onChangeText={setQrToken}
-          placeholder="6-digit Store QR Code"
-          keyboardType="number-pad"
-          style={{
-            borderWidth: 1,
-            borderColor: ROZORA_COLORS.border,
-            padding: 12,
-            borderRadius: 8,
-          }}
-        />
-        <Pressable
-          onPress={captureGps}
-          style={{ backgroundColor: ROZORA_COLORS.primaryDark, padding: 12, borderRadius: 8 }}
-        >
-          <Text style={{ color: '#FFFFFF', textAlign: 'center', fontWeight: '700' }}>
-            {coords ? `GPS: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : 'Capture GPS'}
-          </Text>
-        </Pressable>
-        <Pressable
-          onPress={handleCheckIn}
-          style={{ backgroundColor: ROZORA_COLORS.primary, padding: 14, borderRadius: 8 }}
-        >
-          <Text style={{ color: '#FFFFFF', textAlign: 'center', fontWeight: '700' }}>Check In</Text>
-        </Pressable>
-        <Pressable
-          onPress={handleCheckOut}
-          style={{ backgroundColor: ROZORA_COLORS.success, padding: 14, borderRadius: 8 }}
-        >
-          <Text style={{ color: '#FFFFFF', textAlign: 'center', fontWeight: '700' }}>
-            Check Out
-          </Text>
-        </Pressable>
-      </View>
-    </ScrollView>
+        <View style={{ gap: 12 }}>
+          <TextInput
+            value={bookingId}
+            onChangeText={setBookingId}
+            placeholder="Booking UUID"
+            accessibilityLabel="Booking UUID"
+            style={mobileStyles.input}
+          />
+          <TextInput
+            value={qrToken}
+            onChangeText={setQrToken}
+            placeholder="6-digit Store QR Code"
+            keyboardType="number-pad"
+            accessibilityLabel="6-digit Store QR Code"
+            style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+          />
+          <Pressable
+            onPress={captureGps}
+            accessibilityRole="button"
+            accessibilityLabel="Capture GPS coordinates"
+            style={[mobileStyles.buttonBase, mobileStyles.primaryDarkButton]}
+          >
+            <Text style={[mobileStyles.buttonTextLight, MOBILE_TYPOGRAPHY.tabular]}>
+              {coords ? `GPS: ${coords.lat.toFixed(4)}, ${coords.lng.toFixed(4)}` : 'Capture GPS'}
+            </Text>
+          </Pressable>
+          <Pressable
+            onPress={handleCheckIn}
+            accessibilityRole="button"
+            accessibilityLabel="Check In"
+            style={[mobileStyles.buttonBase, mobileStyles.primaryButton]}
+          >
+            <Text style={mobileStyles.buttonTextLight}>Check In</Text>
+          </Pressable>
+          <Pressable
+            onPress={handleCheckOut}
+            accessibilityRole="button"
+            accessibilityLabel="Check Out"
+            style={[mobileStyles.buttonBase, mobileStyles.successButton]}
+          >
+            <Text style={mobileStyles.buttonTextLight}>Check Out</Text>
+          </Pressable>
+        </View>
+      </ScrollView>
+    </SafeAreaView>
   );
 }

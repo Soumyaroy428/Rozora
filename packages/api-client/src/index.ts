@@ -1,5 +1,23 @@
 import { type ApiEnvelope } from '@rozora/shared-types';
 
+/**
+ * Typed API error carrying the HTTP status and backend machine-readable code
+ * (e.g. `RATE_LIMITED`, `OTP_INVALID`) alongside the human-readable message,
+ * so callers can render accurate states such as 429 cooldowns. Extends
+ * `Error`, so existing `err.message` handling keeps working unchanged.
+ */
+export class ApiClientError extends Error {
+  readonly status: number;
+  readonly code: string | null;
+
+  constructor(status: number, code: string | null, message: string) {
+    super(message);
+    this.name = 'ApiClientError';
+    this.status = status;
+    this.code = code;
+  }
+}
+
 export class HttpClient {
   private token: string | null = null;
 
@@ -18,7 +36,11 @@ export class HttpClient {
     const res = await fetch(`${this.baseUrl}${path}`, { ...init, headers });
     const json = (await res.json()) as ApiEnvelope<T>;
     if (!res.ok || !json.success) {
-      throw new Error(json.error?.message ?? `HTTP ${res.status}`);
+      throw new ApiClientError(
+        res.status,
+        json.error?.code ?? null,
+        json.error?.message ?? `HTTP ${res.status}`,
+      );
     }
     return json.data;
   }
