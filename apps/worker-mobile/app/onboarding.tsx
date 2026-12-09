@@ -1,7 +1,7 @@
 import { useRouter } from 'expo-router';
 import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import * as Notifications from 'expo-notifications';
 import { setOnboardingCompleted } from '../src/lib/onboarding';
@@ -50,6 +50,7 @@ export default function WorkerOnboardingScreen() {
   const [locationStatus, setLocationStatus] = useState<PermissionState>('not_requested');
   const [notificationStatus, setNotificationStatus] = useState<PermissionState>('not_requested');
   const [saving, setSaving] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const currentStep = STEPS[stepIndex]!;
   const isLastStep = stepIndex === STEPS.length - 1;
@@ -81,7 +82,17 @@ export default function WorkerOnboardingScreen() {
   }
 
   return (
-    <SafeAreaView style={mobileStyles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+    <View
+      style={[
+        mobileStyles.safeArea,
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <View
         style={{
           flexDirection: 'row',
@@ -266,6 +277,6 @@ export default function WorkerOnboardingScreen() {
           </Text>
         </Pressable>
       </View>
-    </SafeAreaView>
+    </View>
   );
 }

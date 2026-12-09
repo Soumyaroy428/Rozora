@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
@@ -14,6 +14,7 @@ export default function WorkerEarningsScreen() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const insets = useSafeAreaInsets();
 
   async function handleWithdraw() {
     const amountNum = Number(amountInr);
@@ -45,7 +46,7 @@ export default function WorkerEarningsScreen() {
   }
 
   return (
-    <SafeAreaView style={mobileStyles.safeArea} edges={['left', 'right']}>
+    <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
         <Text style={MOBILE_TYPOGRAPHY.title}>Earnings &amp; Payouts</Text>
 
@@ -82,6 +83,6 @@ export default function WorkerEarningsScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

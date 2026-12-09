@@ -12,7 +12,7 @@ import {
   TextInput,
   View,
 } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { indianPhoneSchema, otpCodeSchema } from '@rozora/validation';
@@ -79,6 +79,7 @@ export default function WorkerSignInScreen() {
   const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [sending, setSending] = useState(false);
   const [verifying, setVerifying] = useState(false);
+  const insets = useSafeAreaInsets();
 
   const phoneForm = useForm<PhoneFormValues>({
     resolver: zodResolver(phoneFormSchema),
@@ -185,7 +186,17 @@ export default function WorkerSignInScreen() {
   const busy = sending || verifying;
 
   return (
-    <SafeAreaView style={mobileStyles.safeArea} edges={['top', 'bottom', 'left', 'right']}>
+    <View
+      style={[
+        mobileStyles.safeArea,
+        {
+          paddingTop: insets.top,
+          paddingBottom: insets.bottom,
+          paddingLeft: insets.left,
+          paddingRight: insets.right,
+        },
+      ]}
+    >
       <KeyboardAvoidingView
         style={{ flex: 1 }}
         behavior={Platform.OS === 'ios' ? 'padding' : undefined}
@@ -375,6 +386,6 @@ export default function WorkerSignInScreen() {
           )}
         </ScrollView>
       </KeyboardAvoidingView>
-    </SafeAreaView>
+    </View>
   );
 }

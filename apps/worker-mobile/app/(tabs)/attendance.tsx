@@ -1,6 +1,6 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import * as Location from 'expo-location';
 import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
@@ -16,6 +16,7 @@ export default function WorkerAttendanceScreen() {
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [loading, setLoading] = useState(false);
+  const insets = useSafeAreaInsets();
 
   async function captureGps() {
     setError(null);
@@ -85,7 +86,7 @@ export default function WorkerAttendanceScreen() {
   }
 
   return (
-    <SafeAreaView style={mobileStyles.safeArea} edges={['left', 'right']}>
+    <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
         <Text style={MOBILE_TYPOGRAPHY.title}>Shift Attendance</Text>
 
@@ -137,6 +138,6 @@ export default function WorkerAttendanceScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }

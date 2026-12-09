@@ -1,7 +1,7 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
-import { SafeAreaView } from 'react-native-safe-area-context';
+import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import {
   clearSessionTokens,
@@ -43,6 +43,7 @@ export default function WorkerHomeScreen() {
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const retryAttemptedRef = useRef(false);
+  const insets = useSafeAreaInsets();
 
   const goToSignIn = useCallback(async () => {
     await clearSessionTokens();
@@ -162,18 +163,27 @@ export default function WorkerHomeScreen() {
 
   if (!ready) {
     return (
-      <SafeAreaView
-        style={[mobileStyles.safeArea, { justifyContent: 'center', alignItems: 'center' }]}
-        edges={['left', 'right']}
+      <View
+        style={[
+          mobileStyles.safeArea,
+          {
+            justifyContent: 'center',
+            alignItems: 'center',
+            paddingLeft: insets.left,
+            paddingRight: insets.right,
+          },
+        ]}
       >
         <ActivityIndicator color={ROZORA_COLORS.primary} />
-      </SafeAreaView>
+      </View>
     );
   }
 
   if (networkError) {
     return (
-      <SafeAreaView style={mobileStyles.safeArea} edges={['left', 'right']}>
+      <View
+        style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}
+      >
         <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
           <Text style={MOBILE_TYPOGRAPHY.heading}>Rozora Worker</Text>
           <Text style={mobileStyles.errorText}>
@@ -200,12 +210,12 @@ export default function WorkerHomeScreen() {
             </Text>
           </Pressable>
         </ScrollView>
-      </SafeAreaView>
+      </View>
     );
   }
 
   return (
-    <SafeAreaView style={mobileStyles.safeArea} edges={['left', 'right']}>
+    <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
         <Text style={MOBILE_TYPOGRAPHY.heading}>Rozora Worker</Text>
 
@@ -291,6 +301,6 @@ export default function WorkerHomeScreen() {
           </Pressable>
         </View>
       </ScrollView>
-    </SafeAreaView>
+    </View>
   );
 }
