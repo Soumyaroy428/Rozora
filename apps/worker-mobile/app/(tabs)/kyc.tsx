@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -45,6 +46,13 @@ const http = new HttpClient(API_BASE);
  * photo-library permission is requested. UPI penny-drop is CP-60 and is not
  * implemented here. Sensitive values are never persisted on-device and are
  * cleared from the form after every submit attempt.
+ *
+ * DigiLocker handoff (CP-59): no backend DigiLocker endpoint or provider
+ * configuration exists yet, so the screen shows an honest "not yet available"
+ * card. An "Open DigiLocker" link is rendered only when
+ * `EXPO_PUBLIC_DIGILOCKER_URL` is configured; it opens DigiLocker externally,
+ * never collects DigiLocker credentials, and never treats the return trip as
+ * a government verification result.
  */
 type KycStatus = SessionUser['kycStatus'];
 
@@ -93,8 +101,24 @@ const panFormSchema = z.object({
     .regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
 });
 
+const upiFormSchema = z.object({
+  upiVpa: z
+    .string()
+    .trim()
+    .regex(/^[a-zA-Z0-9._-]+@[a-zA-Z0-9.-]+$/, 'Invalid UPI VPA format')
+    .max(100),
+});
+
 type AadhaarFormValues = z.infer<typeof aadhaarFormSchema>;
 type PanFormValues = z.infer<typeof panFormSchema>;
+type UpiFormValues = z.infer<typeof upiFormSchema>;
+
+interface UpiPennyDropResult {
+  verified: boolean;
+  registeredName: string;
+  nameMatchScore: number;
+  kycStatus: KycStatus;
+}
 
 export default function WorkerKycScreen() {
   const router = useRouter();
@@ -108,6 +132,9 @@ export default function WorkerKycScreen() {
   const [aadhaarSuccess, setAadhaarSuccess] = useState<string | null>(null);
   const [panError, setPanError] = useState<string | null>(null);
   const [panSuccess, setPanSuccess] = useState<string | null>(null);
+  const [upiBusy, setUpiBusy] = useState(false);
+  const [upiError, setUpiError] = useState<string | null>(null);
+  const [upiResult, setUpiResult] = useState<UpiPennyDropResult | null>(null);
 
   const aadhaarForm = useForm<AadhaarFormValues>({
     resolver: zodResolver(aadhaarFormSchema),
@@ -117,6 +144,11 @@ export default function WorkerKycScreen() {
   const panForm = useForm<PanFormValues>({
     resolver: zodResolver(panFormSchema),
     defaultValues: { pan: '' },
+    mode: 'onBlur',
+  });
+  const upiForm = useForm<UpiFormValues>({
+    resolver: zodResolver(upiFormSchema),
+    defaultValues: { upiVpa: '' },
     mode: 'onBlur',
   });
 
@@ -184,7 +216,7 @@ export default function WorkerKycScreen() {
         }),
       );
       setAadhaarSuccess(
-        `Aadhaar OKYC accepted. Name on file: ${res.fullName}. KYC status: ${res.kycStatus}. Complete PAN verification next; UPI verification is a separate later step.`,
+        `Aadhaar OKYC accepted. Name on file: ${res.fullName}. KYC status: ${res.kycStatus}. Complete PAN and UPI verification below to finish.`,
       );
       await loadStatus();
     } catch (err) {
@@ -221,7 +253,7 @@ export default function WorkerKycScreen() {
         }),
       );
       setPanSuccess(
-        'PAN verified by the provider. Your overall KYC status is shown above; UPI verification is a separate later step.',
+        'PAN verified by the provider. Your overall KYC status is shown above; complete UPI verification below to finish.',
       );
       await loadStatus();
     } catch (err) {
@@ -241,11 +273,49 @@ export default function WorkerKycScreen() {
     }
   }
 
+  async function handleVerifyUpi(values: UpiFormValues) {
+    if (upiBusy) return;
+    setUpiError(null);
+    setUpiResult(null);
+    setUpiBusy(true);
+    try {
+      const res = await withAuthRetry(() =>
+        http.request<UpiPennyDropResult>('/api/v1/kyc/upi/penny-drop', {
+          method: 'POST',
+          body: JSON.stringify({ upiVpa: values.upiVpa.trim() }),
+        }),
+      );
+      setUpiResult(res);
+      await loadStatus();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      setUpiError(err instanceof Error ? err.message : 'UPI verification failed. Please retry.');
+    } finally {
+      upiForm.setValue('upiVpa', '');
+      setUpiBusy(false);
+    }
+  }
+
+  const digilockerUrl = process.env.EXPO_PUBLIC_DIGILOCKER_URL?.trim() ?? '';
+
+  async function handleOpenDigiLocker() {
+    if (!digilockerUrl) return;
+    try {
+      await Linking.openURL(digilockerUrl);
+    } catch {
+      setError('Could not open DigiLocker. Check your connection and try again.');
+    }
+  }
+
   const status = kycStatus ? STATUS_COPY[kycStatus] : null;
   const aadhaarRefError = aadhaarForm.formState.errors.referenceId?.message;
   const aadhaarNameError = aadhaarForm.formState.errors.fullName?.message;
   const aadhaarDobError = aadhaarForm.formState.errors.dobYear?.message;
   const panValueError = panForm.formState.errors.pan?.message;
+  const upiVpaError = upiForm.formState.errors.upiVpa?.message;
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -322,6 +392,37 @@ export default function WorkerKycScreen() {
                   photo upload in this step. Only the verification result is kept on your Rozora
                   account.
                 </Text>
+              </View>
+
+              <View style={[mobileStyles.card, { gap: 10 }]}>
+                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>DigiLocker</Text>
+                <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                  DigiLocker document fetch is not yet available in Rozora. When it is enabled, you
+                  will be able to authorise DigiLocker to share your Aadhaar and PAN directly with
+                  the verification provider.
+                </Text>
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Rozora never asks for your DigiLocker password and never treats opening DigiLocker
+                  as a verification result — only the provider-confirmed outcome counts. For now,
+                  verify with the Aadhaar OKYC and PAN steps below.
+                </Text>
+                {digilockerUrl ? (
+                  <Pressable
+                    onPress={handleOpenDigiLocker}
+                    accessibilityRole="button"
+                    accessibilityLabel="Open DigiLocker in your browser"
+                    style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                  >
+                    <Text style={mobileStyles.buttonTextDark}>Open DigiLocker</Text>
+                  </Pressable>
+                ) : (
+                  <Text
+                    style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}
+                    accessibilityLabel="DigiLocker integration not yet available"
+                  >
+                    Not yet available
+                  </Text>
+                )}
               </View>
 
               <View style={[mobileStyles.card, { gap: 12 }]}>
@@ -504,6 +605,92 @@ export default function WorkerKycScreen() {
                 >
                   <Text style={mobileStyles.buttonTextLight}>
                     {panBusy ? 'Verifying...' : 'Verify PAN'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              <View style={[mobileStyles.card, { gap: 12 }]}>
+                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>UPI account verification</Text>
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Enter your UPI VPA (e.g. yourname@okaxis). Rozora sends a penny-drop to confirm
+                  the account belongs to you — the result below comes only from the provider.
+                </Text>
+                {upiError && (
+                  <Text
+                    style={mobileStyles.errorText}
+                    accessibilityLabel={`UPI error: ${upiError}`}
+                    accessibilityLiveRegion="polite"
+                  >
+                    {upiError}
+                  </Text>
+                )}
+                {upiResult && (
+                  <View style={{ gap: 6 }}>
+                    <Text
+                      style={[
+                        upiResult.kycStatus === 'VERIFIED'
+                          ? mobileStyles.successText
+                          : mobileStyles.errorText,
+                        MOBILE_TYPOGRAPHY.tabular,
+                      ]}
+                      accessibilityLabel={`UPI result: verified ${upiResult.verified}, name match score ${upiResult.nameMatchScore}, KYC status ${upiResult.kycStatus}`}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {upiResult.kycStatus === 'VERIFIED'
+                        ? 'UPI verified — KYC complete. You can claim shifts and receive payouts.'
+                        : 'UPI check complete — KYC is still in progress. Complete Aadhaar OKYC, PAN, and a matching UPI name (score 80+) to finish, or wait for manual review.'}
+                    </Text>
+                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                      Registered name: {upiResult.registeredName}
+                    </Text>
+                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                      Name match: {upiResult.nameMatchScore}%
+                    </Text>
+                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                      KYC status: {upiResult.kycStatus}
+                    </Text>
+                  </View>
+                )}
+                <Controller
+                  control={upiForm.control}
+                  name="upiVpa"
+                  render={({ field: { onChange, onBlur, value } }) => (
+                    <TextInput
+                      value={value}
+                      onChangeText={onChange}
+                      onBlur={onBlur}
+                      placeholder="UPI ID (e.g. worker@okaxis)"
+                      placeholderTextColor={ROZORA_COLORS.textMuted}
+                      autoCapitalize="none"
+                      autoCorrect={false}
+                      maxLength={100}
+                      returnKeyType="done"
+                      editable={!upiBusy}
+                      accessibilityLabel="UPI VPA"
+                      style={mobileStyles.input}
+                      onSubmitEditing={upiForm.handleSubmit(handleVerifyUpi)}
+                    />
+                  )}
+                />
+                {upiVpaError && (
+                  <Text style={mobileStyles.errorText} accessibilityLabel={upiVpaError}>
+                    {upiVpaError}
+                  </Text>
+                )}
+                <Pressable
+                  onPress={upiForm.handleSubmit(handleVerifyUpi)}
+                  disabled={upiBusy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Verify UPI account"
+                  accessibilityState={{ disabled: upiBusy }}
+                  style={[
+                    mobileStyles.buttonBase,
+                    mobileStyles.primaryButton,
+                    upiBusy && { opacity: 0.55 },
+                  ]}
+                >
+                  <Text style={mobileStyles.buttonTextLight}>
+                    {upiBusy ? 'Verifying...' : 'Verify UPI'}
                   </Text>
                 </Pressable>
               </View>
