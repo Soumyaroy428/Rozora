@@ -26,5 +26,11 @@
     "typescript": "5.8.3",
     "typescript-eslint": "8.74.0",
     "vitest": "5.1.2"
+  },
+  "pnpm": {
+    "overrides": {
+      "expo-constants": "~17.1.4",
+      "expo-linking": "~7.1.0"
+    }
   }
 }
