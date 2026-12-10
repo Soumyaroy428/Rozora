@@ -7,7 +7,8 @@ import { LandingButton } from './button';
 const links = [
   { name: 'Features', href: '#features' },
   { name: 'How it works', href: '#how-it-works' },
-  { name: 'Pricing', href: '#pricing' },
+  { name: 'Why Rozora', href: '#why-rozora' },
+  { name: 'Who can use', href: '#who-can-use' },
 ];
 
 export function Nav() {

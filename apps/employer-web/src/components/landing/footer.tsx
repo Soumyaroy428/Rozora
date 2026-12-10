@@ -1,7 +1,7 @@
 import Link from 'next/link';
 
 const footerLinks = {
-  Product: ['Features', 'Pricing', 'How it works'],
+  Product: ['Features', 'How it works', 'Why Rozora', 'Who can use'],
   Portal: [
     { label: 'Sign In', href: '/login' },
     { label: 'New Registration', href: '/login?mode=register' },
