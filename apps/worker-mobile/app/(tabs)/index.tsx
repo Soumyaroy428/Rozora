@@ -2,12 +2,14 @@ import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
+import * as Location from 'expo-location';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import {
   clearSessionTokens,
   logoutSession,
   refreshSession,
   restoreSession,
+  type SessionUser,
 } from '../../src/lib/auth';
 import { getOnboardingCompleted } from '../../src/lib/onboarding';
 import { subscribeToSessionInvalidation } from '../../src/lib/session';
@@ -16,28 +18,90 @@ import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme'
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
 
+/** Verified `GET /api/v1/shifts/nearby` DTO (`DiscoveryService.NearbyShiftDto`). */
 interface NearbyShift {
   id: string;
+  storeId: string;
+  storeName: string;
+  hubSlug: string;
   title: string;
+  roleCategory: string;
+  minTrustTier: number;
+  startTime: string;
+  endTime: string;
   hourlyWagePaise: number;
-  slotsTotal: number;
-  slotsFilled: number;
+  totalWagePaise: number;
+  distanceMeters: number;
+  slotsRemaining: number;
+}
+
+interface MeUser {
+  id: string;
+  phone: string;
+  role: string;
+  kycStatus: SessionUser['kycStatus'];
+  fullName: string | null;
+}
+
+type LocationState =
+  | { kind: 'idle' }
+  | { kind: 'locating' }
+  | { kind: 'ready'; lat: number; lng: number }
+  | { kind: 'denied' }
+  | { kind: 'unavailable' };
+
+const KYC_BADGE: Record<MeUser['kycStatus'], { label: string; color: string }> = {
+  PENDING: { label: 'KYC pending', color: ROZORA_COLORS.warning },
+  VERIFIED: { label: 'KYC verified', color: ROZORA_COLORS.success },
+  REJECTED: { label: 'KYC rejected', color: ROZORA_COLORS.danger },
+};
+
+function formatPaise(paise: number): string {
+  return `₹${(paise / 100).toFixed(2)}`;
+}
+
+function formatDistance(meters: number): string {
+  if (!Number.isFinite(meters) || meters < 0) return '—';
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
+function maskPhone(phone: string): string {
+  if (phone.length <= 4) return phone;
+  return `${phone.slice(0, 3)}••••${phone.slice(-4)}`;
+}
+
+function formatShiftTime(iso: string): string {
+  const date = new Date(iso);
+  if (Number.isNaN(date.getTime())) return iso;
+  return date.toLocaleString('en-IN', {
+    day: 'numeric',
+    month: 'short',
+    hour: 'numeric',
+    minute: '2-digit',
+    hour12: true,
+  });
 }
 
 /**
- * Worker home tab.
+ * Worker home / dashboard (CP-61).
  *
- * Session bootstrap (CP-55): onboarding gate, then `restoreSession()` validates
- * the stored access token via `GET /api/v1/me` and transparently refreshes an
- * expired (15m) access token. Dead refresh tokens clear storage and route to
- * sign-in; transient network failures keep tokens and show a retry state.
- * Any later 401 (e.g. claim after expiry) triggers one refresh-and-retry,
- * then session invalidation if still unauthorized.
+ * Session bootstrap (CP-55) unchanged: onboarding gate, then `restoreSession()`
+ * validates via `GET /api/v1/me` and refreshes an expired access token. The
+ * restored user now also feeds the dashboard header (name, masked phone, KYC
+ * badge) — no extra profile fetch. Nearby shifts load only with a real
+ * device position: location is read-only here (`getCurrentPositionAsync`
+ * without a new permission prompt; prompt UX is CP-62). If permission was
+ * never granted or position is unavailable, an honest state is shown instead
+ * of the previous hardcoded Kolkata coordinates. Claim keeps the CP-55
+ * 401 → refresh-and-retry behaviour.
  */
 export default function WorkerHomeScreen() {
   const router = useRouter();
   const [ready, setReady] = useState(false);
   const [networkError, setNetworkError] = useState(false);
+  const [user, setUser] = useState<MeUser | null>(null);
+  const [locationState, setLocationState] = useState<LocationState>({ kind: 'idle' });
   const [shifts, setShifts] = useState<NearbyShift[]>([]);
   const [loading, setLoading] = useState(false);
   const [signingOut, setSigningOut] = useState(false);
@@ -78,6 +142,7 @@ export default function WorkerHomeScreen() {
         router.replace('/sign-in');
         return;
       }
+      setUser(restored.user as MeUser);
       setReady(true);
     })();
     return () => {
@@ -86,12 +151,12 @@ export default function WorkerHomeScreen() {
   }, [router]);
 
   const loadNearbyShifts = useCallback(async () => {
+    if (locationState.kind !== 'ready') return;
     setError(null);
     setLoading(true);
+    const query = `lat=${locationState.lat}&lng=${locationState.lng}`;
     try {
-      const res = await http.request<{ shifts: NearbyShift[] }>(
-        '/api/v1/shifts/nearby?lat=22.5726&lng=88.4320',
-      );
+      const res = await http.request<{ shifts: NearbyShift[] }>(`/api/v1/shifts/nearby?${query}`);
       setShifts(res.shifts);
       setNetworkError(false);
     } catch (err) {
@@ -102,7 +167,7 @@ export default function WorkerHomeScreen() {
           http.setToken(refreshed.accessToken);
           try {
             const res = await http.request<{ shifts: NearbyShift[] }>(
-              '/api/v1/shifts/nearby?lat=22.5726&lng=88.4320',
+              `/api/v1/shifts/nearby?${query}`,
             );
             setShifts(res.shifts);
             setNetworkError(false);
@@ -118,12 +183,37 @@ export default function WorkerHomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [goToSignIn]);
+  }, [goToSignIn, locationState]);
 
   useEffect(() => {
-    if (!ready || networkError) return;
+    if (!ready || networkError || locationState.kind !== 'ready') return;
     void loadNearbyShifts();
-  }, [ready, networkError, loadNearbyShifts]);
+  }, [ready, networkError, locationState.kind, loadNearbyShifts]);
+
+  async function handleUseCurrentLocation() {
+    setError(null);
+    setLocationState({ kind: 'locating' });
+    try {
+      const permission = await Location.getForegroundPermissionsAsync();
+      if (permission.status !== 'granted') {
+        setLocationState({ kind: 'denied' });
+        return;
+      }
+      const servicesEnabled = await Location.hasServicesEnabledAsync();
+      if (!servicesEnabled) {
+        setLocationState({ kind: 'unavailable' });
+        return;
+      }
+      const pos = await Location.getCurrentPositionAsync({});
+      setLocationState({
+        kind: 'ready',
+        lat: pos.coords.latitude,
+        lng: pos.coords.longitude,
+      });
+    } catch {
+      setLocationState({ kind: 'unavailable' });
+    }
+  }
 
   async function handleClaim(shiftId: string) {
     setError(null);
@@ -214,10 +304,34 @@ export default function WorkerHomeScreen() {
     );
   }
 
+  const kycBadge = user ? KYC_BADGE[user.kycStatus] : null;
+  const greetingName = user?.fullName?.trim() ? user.fullName : 'Worker';
+
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
       <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
-        <Text style={MOBILE_TYPOGRAPHY.heading}>Rozora Worker</Text>
+        <Text style={MOBILE_TYPOGRAPHY.heading}>Hello, {greetingName}</Text>
+        {user && (
+          <Text style={MOBILE_TYPOGRAPHY.muted}>
+            {maskPhone(user.phone)} • {user.role}
+          </Text>
+        )}
+
+        {kycBadge && (
+          <View style={[mobileStyles.card, { gap: 6 }]}>
+            <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
+              <View
+                style={{ width: 12, height: 12, borderRadius: 6, backgroundColor: kycBadge.color }}
+              />
+              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>{kycBadge.label}</Text>
+            </View>
+            <Text style={MOBILE_TYPOGRAPHY.muted}>
+              {user?.kycStatus === 'VERIFIED'
+                ? 'You can claim shifts and receive payouts.'
+                : 'Complete KYC verification to claim shifts (see the KYC tab).'}
+            </Text>
+          </View>
+        )}
 
         {error && <Text style={mobileStyles.errorText}>{error}</Text>}
 
@@ -264,28 +378,103 @@ export default function WorkerHomeScreen() {
             </Pressable>
           </Link>
 
-          {shifts.length === 0 && !loading && (
-            <Text style={mobileStyles.successText}>No nearby shifts right now. Pull to retry.</Text>
-          )}
-
-          {shifts.map((s) => (
-            <View key={s.id} style={mobileStyles.card}>
-              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>{s.title}</Text>
-              <Text
-                style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular, { marginVertical: 4 }]}
-              >
-                ₹{(s.hourlyWagePaise / 100).toFixed(2)}/hr • {s.slotsFilled}/{s.slotsTotal} filled
-              </Text>
+          {locationState.kind !== 'ready' ? (
+            <View style={[mobileStyles.card, { gap: 10 }]}>
+              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Nearby shifts near you</Text>
+              {locationState.kind === 'denied' ? (
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Location permission is off, so nearby shifts can&apos;t be loaded yet. Turn on
+                  location access for Rozora Worker in Settings, then tap below.
+                </Text>
+              ) : locationState.kind === 'unavailable' ? (
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Your current location isn&apos;t available right now (services off or no
+                  position). Enable location services and try again.
+                </Text>
+              ) : (
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Use your current location once to see verified shifts near you.
+                </Text>
+              )}
               <Pressable
-                onPress={() => void handleClaim(s.id)}
+                onPress={() => void handleUseCurrentLocation()}
+                disabled={locationState.kind === 'locating'}
                 accessibilityRole="button"
-                accessibilityLabel={`Claim ${s.title}`}
-                style={[mobileStyles.buttonBase, mobileStyles.successButton, { marginTop: 8 }]}
+                accessibilityLabel="Use my current location to find nearby shifts"
+                accessibilityState={{ disabled: locationState.kind === 'locating' }}
+                style={[
+                  mobileStyles.buttonBase,
+                  mobileStyles.primaryButton,
+                  locationState.kind === 'locating' && { opacity: 0.55 },
+                ]}
               >
-                <Text style={mobileStyles.buttonTextLight}>Claim Shift</Text>
+                <Text style={mobileStyles.buttonTextLight}>
+                  {locationState.kind === 'locating' ? 'Locating...' : 'Use Current Location'}
+                </Text>
               </Pressable>
             </View>
-          ))}
+          ) : (
+            <>
+              <View
+                style={{
+                  flexDirection: 'row',
+                  alignItems: 'center',
+                  justifyContent: 'space-between',
+                }}
+              >
+                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Nearby shifts</Text>
+                <Pressable
+                  onPress={() => void loadNearbyShifts()}
+                  disabled={loading}
+                  accessibilityRole="button"
+                  accessibilityLabel="Refresh nearby shifts"
+                  accessibilityState={{ disabled: loading }}
+                  style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                >
+                  <Text style={mobileStyles.buttonTextDark}>
+                    {loading ? 'Refreshing...' : 'Refresh'}
+                  </Text>
+                </Pressable>
+              </View>
+
+              {shifts.length === 0 && !loading && (
+                <Text style={mobileStyles.successText}>
+                  No shifts near your current location right now. Check back soon or try Refresh.
+                </Text>
+              )}
+
+              {shifts.map((s) => (
+                <View key={s.id} style={mobileStyles.card}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>{s.title}</Text>
+                  <Text style={[MOBILE_TYPOGRAPHY.muted, { marginTop: 2 }]}>
+                    {s.storeName} • {s.roleCategory}
+                  </Text>
+                  <Text
+                    style={[
+                      MOBILE_TYPOGRAPHY.muted,
+                      MOBILE_TYPOGRAPHY.tabular,
+                      { marginVertical: 4 },
+                    ]}
+                  >
+                    {formatPaise(s.hourlyWagePaise)}/hr • {formatPaise(s.totalWagePaise)} total •{' '}
+                    {formatDistance(s.distanceMeters)} away • {s.slotsRemaining} slot
+                    {s.slotsRemaining === 1 ? '' : 's'} left
+                  </Text>
+                  <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                    {formatShiftTime(s.startTime)} – {formatShiftTime(s.endTime)}
+                  </Text>
+                  <Pressable
+                    onPress={() => void handleClaim(s.id)}
+                    accessibilityRole="button"
+                    accessibilityLabel={`Claim ${s.title} at ${s.storeName}`}
+                    style={[mobileStyles.buttonBase, mobileStyles.successButton, { marginTop: 8 }]}
+                  >
+                    <Text style={mobileStyles.buttonTextLight}>Claim Shift</Text>
+                  </Pressable>
+                </View>
+              ))}
+            </>
+          )}
 
           <Pressable
             onPress={handleSignOut}
