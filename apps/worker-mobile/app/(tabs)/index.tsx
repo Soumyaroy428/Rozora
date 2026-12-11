@@ -1,6 +1,6 @@
 import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
-import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
+import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { getCurrentPositionOnce } from '../../src/lib/location';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
@@ -11,29 +11,13 @@ import {
   restoreSession,
   type SessionUser,
 } from '../../src/lib/auth';
+import { NearbyShiftsFeed, type NearbyShiftDto } from '../../src/components/NearbyShiftsFeed';
 import { getOnboardingCompleted } from '../../src/lib/onboarding';
 import { subscribeToSessionInvalidation } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
-
-/** Verified `GET /api/v1/shifts/nearby` DTO (`DiscoveryService.NearbyShiftDto`). */
-interface NearbyShift {
-  id: string;
-  storeId: string;
-  storeName: string;
-  hubSlug: string;
-  title: string;
-  roleCategory: string;
-  minTrustTier: number;
-  startTime: string;
-  endTime: string;
-  hourlyWagePaise: number;
-  totalWagePaise: number;
-  distanceMeters: number;
-  slotsRemaining: number;
-}
 
 interface MeUser {
   id: string;
@@ -56,35 +40,13 @@ const KYC_BADGE: Record<MeUser['kycStatus'], { label: string; color: string }> =
   REJECTED: { label: 'KYC rejected', color: ROZORA_COLORS.danger },
 };
 
-function formatPaise(paise: number): string {
-  return `₹${(paise / 100).toFixed(2)}`;
-}
-
-function formatDistance(meters: number): string {
-  if (!Number.isFinite(meters) || meters < 0) return '—';
-  if (meters < 1000) return `${Math.round(meters)} m`;
-  return `${(meters / 1000).toFixed(1)} km`;
-}
-
 function maskPhone(phone: string): string {
   if (phone.length <= 4) return phone;
   return `${phone.slice(0, 3)}••••${phone.slice(-4)}`;
 }
 
-function formatShiftTime(iso: string): string {
-  const date = new Date(iso);
-  if (Number.isNaN(date.getTime())) return iso;
-  return date.toLocaleString('en-IN', {
-    day: 'numeric',
-    month: 'short',
-    hour: 'numeric',
-    minute: '2-digit',
-    hour12: true,
-  });
-}
-
 /**
- * Worker home / dashboard (CP-61).
+ * Worker home / dashboard (CP-61); feed extracted in CP-63.
  *
  * Session bootstrap (CP-55) unchanged: onboarding gate, then `restoreSession()`
  * validates via `GET /api/v1/me` and refreshes an expired access token. The
@@ -102,8 +64,9 @@ export default function WorkerHomeScreen() {
   const [networkError, setNetworkError] = useState(false);
   const [user, setUser] = useState<MeUser | null>(null);
   const [locationState, setLocationState] = useState<LocationState>({ kind: 'idle' });
-  const [shifts, setShifts] = useState<NearbyShift[]>([]);
+  const [shifts, setShifts] = useState<NearbyShiftDto[]>([]);
   const [loading, setLoading] = useState(false);
+  const [claimingId, setClaimingId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const retryAttemptedRef = useRef(false);
@@ -156,7 +119,9 @@ export default function WorkerHomeScreen() {
     setLoading(true);
     const query = `lat=${locationState.lat}&lng=${locationState.lng}`;
     try {
-      const res = await http.request<{ shifts: NearbyShift[] }>(`/api/v1/shifts/nearby?${query}`);
+      const res = await http.request<{ shifts: NearbyShiftDto[] }>(
+        `/api/v1/shifts/nearby?${query}`,
+      );
       setShifts(res.shifts);
       setNetworkError(false);
     } catch (err) {
@@ -166,7 +131,7 @@ export default function WorkerHomeScreen() {
         if (refreshed) {
           http.setToken(refreshed.accessToken);
           try {
-            const res = await http.request<{ shifts: NearbyShift[] }>(
+            const res = await http.request<{ shifts: NearbyShiftDto[] }>(
               `/api/v1/shifts/nearby?${query}`,
             );
             setShifts(res.shifts);
@@ -206,7 +171,9 @@ export default function WorkerHomeScreen() {
   }
 
   async function handleClaim(shiftId: string) {
+    if (claimingId) return;
     setError(null);
+    setClaimingId(shiftId);
     try {
       await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
       await loadNearbyShifts();
@@ -221,12 +188,16 @@ export default function WorkerHomeScreen() {
             return;
           } catch {
             // Fall through to invalidation below.
+          } finally {
+            setClaimingId(null);
           }
         }
         await goToSignIn();
         return;
       }
       setError(err instanceof Error ? err.message : 'Failed to claim shift');
+    } finally {
+      setClaimingId(null);
     }
   }
 
@@ -299,7 +270,17 @@ export default function WorkerHomeScreen() {
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
-      <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
+      <ScrollView
+        contentContainerStyle={mobileStyles.scrollContent}
+        refreshControl={
+          <RefreshControl
+            refreshing={loading}
+            onRefresh={() => void loadNearbyShifts()}
+            colors={[ROZORA_COLORS.primary]}
+            tintColor={ROZORA_COLORS.primary}
+          />
+        }
+      >
         <Text style={MOBILE_TYPOGRAPHY.heading}>Hello, {greetingName}</Text>
         {user && (
           <Text style={MOBILE_TYPOGRAPHY.muted}>
@@ -406,66 +387,14 @@ export default function WorkerHomeScreen() {
               </Pressable>
             </View>
           ) : (
-            <>
-              <View
-                style={{
-                  flexDirection: 'row',
-                  alignItems: 'center',
-                  justifyContent: 'space-between',
-                }}
-              >
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Nearby shifts</Text>
-                <Pressable
-                  onPress={() => void loadNearbyShifts()}
-                  disabled={loading}
-                  accessibilityRole="button"
-                  accessibilityLabel="Refresh nearby shifts"
-                  accessibilityState={{ disabled: loading }}
-                  style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
-                >
-                  <Text style={mobileStyles.buttonTextDark}>
-                    {loading ? 'Refreshing...' : 'Refresh'}
-                  </Text>
-                </Pressable>
-              </View>
-
-              {shifts.length === 0 && !loading && (
-                <Text style={mobileStyles.successText}>
-                  No shifts near your current location right now. Check back soon or try Refresh.
-                </Text>
-              )}
-
-              {shifts.map((s) => (
-                <View key={s.id} style={mobileStyles.card}>
-                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>{s.title}</Text>
-                  <Text style={[MOBILE_TYPOGRAPHY.muted, { marginTop: 2 }]}>
-                    {s.storeName} • {s.roleCategory}
-                  </Text>
-                  <Text
-                    style={[
-                      MOBILE_TYPOGRAPHY.muted,
-                      MOBILE_TYPOGRAPHY.tabular,
-                      { marginVertical: 4 },
-                    ]}
-                  >
-                    {formatPaise(s.hourlyWagePaise)}/hr • {formatPaise(s.totalWagePaise)} total •{' '}
-                    {formatDistance(s.distanceMeters)} away • {s.slotsRemaining} slot
-                    {s.slotsRemaining === 1 ? '' : 's'} left
-                  </Text>
-                  <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                    {formatShiftTime(s.startTime)} – {formatShiftTime(s.endTime)}
-                  </Text>
-                  <Pressable
-                    onPress={() => void handleClaim(s.id)}
-                    accessibilityRole="button"
-                    accessibilityLabel={`Claim ${s.title} at ${s.storeName}`}
-                    style={[mobileStyles.buttonBase, mobileStyles.successButton, { marginTop: 8 }]}
-                  >
-                    <Text style={mobileStyles.buttonTextLight}>Claim Shift</Text>
-                  </Pressable>
-                </View>
-              ))}
-            </>
+            <NearbyShiftsFeed
+              shifts={shifts}
+              loading={loading}
+              error={null}
+              claimingId={claimingId}
+              onRetry={() => void loadNearbyShifts()}
+              onClaim={(shiftId) => void handleClaim(shiftId)}
+            />
           )}
 
           <Pressable

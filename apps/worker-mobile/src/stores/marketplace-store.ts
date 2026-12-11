@@ -27,7 +27,7 @@ interface MarketplaceState {
   setLoading: (value: boolean) => void;
   setError: (value: string | null) => void;
   loadNearbyShifts: (lat: number, lng: number) => Promise<void>;
-  claimShift: (shiftId: string) => Promise<void>;
+  claimShift: (shiftId: string, lat?: number, lng?: number) => Promise<void>;
   loadBookings: () => Promise<void>;
 }
 
@@ -54,11 +54,13 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
     }
   },
 
-  claimShift: async (shiftId: string) => {
+  claimShift: async (shiftId: string, lat?: number, lng?: number) => {
     set({ loading: true, error: null });
     try {
       await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
-      await get().loadNearbyShifts(22.5726, 88.432);
+      if (typeof lat === 'number' && typeof lng === 'number') {
+        await get().loadNearbyShifts(lat, lng);
+      }
     } catch (err) {
       set({ error: err instanceof Error ? err.message : 'Failed to claim shift' });
     } finally {
