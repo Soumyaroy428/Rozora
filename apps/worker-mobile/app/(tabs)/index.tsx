@@ -2,7 +2,7 @@ import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Location from 'expo-location';
+import { getCurrentPositionOnce } from '../../src/lib/location';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import {
   clearSessionTokens,
@@ -193,24 +193,14 @@ export default function WorkerHomeScreen() {
   async function handleUseCurrentLocation() {
     setError(null);
     setLocationState({ kind: 'locating' });
-    try {
-      const permission = await Location.getForegroundPermissionsAsync();
-      if (permission.status !== 'granted') {
-        setLocationState({ kind: 'denied' });
-        return;
-      }
-      const servicesEnabled = await Location.hasServicesEnabledAsync();
-      if (!servicesEnabled) {
-        setLocationState({ kind: 'unavailable' });
-        return;
-      }
-      const pos = await Location.getCurrentPositionAsync({});
-      setLocationState({
-        kind: 'ready',
-        lat: pos.coords.latitude,
-        lng: pos.coords.longitude,
-      });
-    } catch {
+    // User tapped the button after reading why location is needed below, so
+    // the system prompt may fire now (CP-62). Single foreground fix only.
+    const result = await getCurrentPositionOnce({ requestIfNeeded: true });
+    if (result.kind === 'ready') {
+      setLocationState({ kind: 'ready', lat: result.position.lat, lng: result.position.lng });
+    } else if (result.kind === 'denied') {
+      setLocationState({ kind: 'denied' });
+    } else {
       setLocationState({ kind: 'unavailable' });
     }
   }
@@ -393,7 +383,9 @@ export default function WorkerHomeScreen() {
                 </Text>
               ) : (
                 <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Use your current location once to see verified shifts near you.
+                  Rozora uses your foreground location only when you tap below, to find verified
+                  shifts near you. It is never tracked continuously in the background, and the
+                  system permission prompt appears only after you tap.
                 </Text>
               )}
               <Pressable

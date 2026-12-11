@@ -1,7 +1,7 @@
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
-import * as Location from 'expo-location';
+import { getCurrentPositionOnce } from '../../src/lib/location';
 import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
@@ -20,13 +20,22 @@ export default function WorkerAttendanceScreen() {
 
   async function captureGps() {
     setError(null);
-    const { status } = await Location.requestForegroundPermissionsAsync();
-    if (status !== 'granted') {
-      setError('Location permission is required for check-in');
-      return;
+    // User tapped Capture GPS after the button explained geofence verification,
+    // so the system prompt may fire now (CP-62 shared foreground-only helper).
+    const result = await getCurrentPositionOnce({ requestIfNeeded: true });
+    if (result.kind === 'ready') {
+      setCoords(result.position);
+    } else if (result.kind === 'denied') {
+      setError(
+        result.canAskAgain
+          ? 'Location permission is required for check-in'
+          : 'Location permission is off. Enable it for Rozora Worker in Settings, then capture GPS again.',
+      );
+    } else if (result.kind === 'services-off') {
+      setError('Location services are off. Turn on device location, then capture GPS again.');
+    } else {
+      setError('Could not get your current location. Check your connection and try again.');
     }
-    const pos = await Location.getCurrentPositionAsync({});
-    setCoords({ lat: pos.coords.latitude, lng: pos.coords.longitude });
   }
 
   async function handleCheckIn() {
