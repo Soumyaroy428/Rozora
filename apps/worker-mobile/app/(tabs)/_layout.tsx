@@ -68,6 +68,15 @@ export default function WorkerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="my-shifts"
+        options={{
+          title: 'My Shifts',
+          tabBarLabel: 'My Shifts',
+          tabBarAccessibilityLabel: 'My shifts tab',
+          tabBarIcon: ({ focused }) => <TabBadgeIcon label="M" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="attendance"
         options={{
           title: 'Attendance Check-In',
