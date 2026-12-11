@@ -1,0 +1,73 @@
+@import 'tailwindcss';
+
+:root {
+  --rw-bg: oklch(99.2% 0.004 282);
+  --rw-surface: oklch(97.4% 0.008 282);
+  --rw-lavender: oklch(93.8% 0.042 286);
+  --rw-peach: oklch(95.2% 0.042 70);
+  --rw-ink: oklch(23% 0.095 280);
+  --rw-ink-muted: oklch(40% 0.045 280);
+  --rw-indigo: #28186c;
+  --rw-indigo-hover: #1e1154;
+  --rw-coral: #e04432;
+  --rw-amber-ink: #b45309;
+  --rw-border: oklch(90% 0.015 282);
+}
+
+@theme {
+  --color-rw-bg: var(--rw-bg);
+  --color-rw-surface: var(--rw-surface);
+  --color-rw-lavender: var(--rw-lavender);
+  --color-rw-peach: var(--rw-peach);
+  --color-rw-ink: var(--rw-ink);
+  --color-rw-muted: var(--rw-ink-muted);
+  --color-rw-indigo: var(--rw-indigo);
+  --color-rw-indigo-hover: var(--rw-indigo-hover);
+  --color-rw-coral: var(--rw-coral);
+  --color-rw-amber: var(--rw-amber-ink);
+  --color-rw-border: var(--rw-border);
+  --font-sans: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
+  --font-heading: var(--font-plus-jakarta-sans), system-ui, -apple-system, sans-serif;
+}
+
+html {
+  scroll-behavior: smooth;
+}
+
+body {
+  background-color: var(--rw-bg);
+  color: var(--rw-ink);
+  font-family: var(--font-sans);
+  -webkit-font-smoothing: antialiased;
+}
+
+h1,
+h2,
+h3,
+h4 {
+  font-family: var(--font-heading);
+  letter-spacing: -0.025em;
+}
+
+/* Native <dialog> scroll lock & backdrop containment */
+dialog:modal {
+  overscroll-behavior: contain;
+}
+
+dialog::backdrop {
+  background: oklch(18% 0.06 280 / 0.55);
+  overflow: hidden;
+  overscroll-behavior: contain;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  html {
+    scroll-behavior: auto;
+  }
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    transition-duration: 0.01ms !important;
+  }
+}
