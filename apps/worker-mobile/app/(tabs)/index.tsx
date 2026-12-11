@@ -11,7 +11,12 @@ import {
   restoreSession,
   type SessionUser,
 } from '../../src/lib/auth';
-import { NearbyShiftsFeed, type NearbyShiftDto } from '../../src/components/NearbyShiftsFeed';
+import { claimShift, describeClaimError } from '../../src/lib/booking';
+import {
+  NearbyShiftsFeed,
+  type NearbyShiftDto,
+  type ShiftSortKey,
+} from '../../src/components/NearbyShiftsFeed';
 import { getOnboardingCompleted } from '../../src/lib/onboarding';
 import { subscribeToSessionInvalidation } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
@@ -65,6 +70,10 @@ export default function WorkerHomeScreen() {
   const [user, setUser] = useState<MeUser | null>(null);
   const [locationState, setLocationState] = useState<LocationState>({ kind: 'idle' });
   const [shifts, setShifts] = useState<NearbyShiftDto[]>([]);
+  const [selectedRole, setSelectedRole] = useState<string | null>(null);
+  const [radiusKm, setRadiusKm] = useState(5);
+  const [excludeConflicts, setExcludeConflicts] = useState(true);
+  const [sortKey, setSortKey] = useState<ShiftSortKey>('soonest');
   const [loading, setLoading] = useState(false);
   const [claimingId, setClaimingId] = useState<string | null>(null);
   const [signingOut, setSigningOut] = useState(false);
@@ -117,7 +126,14 @@ export default function WorkerHomeScreen() {
     if (locationState.kind !== 'ready') return;
     setError(null);
     setLoading(true);
-    const query = `lat=${locationState.lat}&lng=${locationState.lng}`;
+    const params = new URLSearchParams({
+      lat: String(locationState.lat),
+      lng: String(locationState.lng),
+      radiusKm: String(radiusKm),
+      excludeClassConflicts: String(excludeConflicts),
+    });
+    if (selectedRole) params.set('roleCategory', selectedRole);
+    const query = params.toString();
     try {
       const res = await http.request<{ shifts: NearbyShiftDto[] }>(
         `/api/v1/shifts/nearby?${query}`,
@@ -148,7 +164,7 @@ export default function WorkerHomeScreen() {
     } finally {
       setLoading(false);
     }
-  }, [goToSignIn, locationState]);
+  }, [goToSignIn, locationState, radiusKm, excludeConflicts, selectedRole]);
 
   useEffect(() => {
     if (!ready || networkError || locationState.kind !== 'ready') return;
@@ -175,27 +191,14 @@ export default function WorkerHomeScreen() {
     setError(null);
     setClaimingId(shiftId);
     try {
-      await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
+      await claimShift(http, shiftId);
       await loadNearbyShifts();
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
-        const refreshed = await refreshSession();
-        if (refreshed) {
-          http.setToken(refreshed.accessToken);
-          try {
-            await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
-            await loadNearbyShifts();
-            return;
-          } catch {
-            // Fall through to invalidation below.
-          } finally {
-            setClaimingId(null);
-          }
-        }
         await goToSignIn();
         return;
       }
-      setError(err instanceof Error ? err.message : 'Failed to claim shift');
+      setError(describeClaimError(err));
     } finally {
       setClaimingId(null);
     }
@@ -267,6 +270,23 @@ export default function WorkerHomeScreen() {
 
   const kycBadge = user ? KYC_BADGE[user.kycStatus] : null;
   const greetingName = user?.fullName?.trim() ? user.fullName : 'Worker';
+
+  // Role chips come from shifts already returned (no invented categories).
+  // Sorting is client-side over those DTOs — the backend nearby endpoint has
+  // no sort parameter (fixed start-time/distance order server-side).
+  const roleOptions = Array.from(new Set(shifts.map((shift) => shift.roleCategory))).sort();
+  const visibleShifts = [...shifts].sort((a, b) => {
+    if (sortKey === 'nearest') return a.distanceMeters - b.distanceMeters;
+    if (sortKey === 'highestPay') return b.hourlyWagePaise - a.hourlyWagePaise;
+    return new Date(a.startTime).getTime() - new Date(b.startTime).getTime();
+  });
+
+  function handleClearFilters() {
+    setSelectedRole(null);
+    setRadiusKm(5);
+    setExcludeConflicts(true);
+    setSortKey('soonest');
+  }
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -388,12 +408,28 @@ export default function WorkerHomeScreen() {
             </View>
           ) : (
             <NearbyShiftsFeed
-              shifts={shifts}
+              shifts={visibleShifts}
               loading={loading}
               error={null}
               claimingId={claimingId}
+              roleOptions={roleOptions}
+              selectedRole={selectedRole}
+              radiusKm={radiusKm}
+              excludeConflicts={excludeConflicts}
+              sortKey={sortKey}
+              onSelectRole={setSelectedRole}
+              onSelectRadius={setRadiusKm}
+              onToggleConflicts={() => setExcludeConflicts((prev) => !prev)}
+              onSelectSort={setSortKey}
+              onClearFilters={handleClearFilters}
               onRetry={() => void loadNearbyShifts()}
               onClaim={(shiftId) => void handleClaim(shiftId)}
+              onViewDetails={(shift) =>
+                router.push({
+                  pathname: '/shifts/[id]',
+                  params: { id: shift.id, shift: JSON.stringify(shift) },
+                })
+              }
             />
           )}
 

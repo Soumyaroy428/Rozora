@@ -1,5 +1,6 @@
 import { create } from 'zustand';
 import { HttpClient } from '@rozora/api-client';
+import { claimShift as claimShiftRequest, describeClaimError } from '../lib/booking';
 
 const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
 const http = new HttpClient(API_BASE);
@@ -57,12 +58,12 @@ export const useMarketplaceStore = create<MarketplaceState>((set, get) => ({
   claimShift: async (shiftId: string, lat?: number, lng?: number) => {
     set({ loading: true, error: null });
     try {
-      await http.request(`/api/v1/shifts/${shiftId}/claim`, { method: 'POST' });
+      await claimShiftRequest(http, shiftId);
       if (typeof lat === 'number' && typeof lng === 'number') {
         await get().loadNearbyShifts(lat, lng);
       }
     } catch (err) {
-      set({ error: err instanceof Error ? err.message : 'Failed to claim shift' });
+      set({ error: describeClaimError(err) });
     } finally {
       set({ loading: false });
     }

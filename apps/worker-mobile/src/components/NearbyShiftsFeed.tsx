@@ -19,6 +19,7 @@ export interface NearbyShiftDto {
   title: string;
   roleCategory: string;
   minTrustTier: number;
+  microSop?: unknown;
   startTime: string;
   endTime: string;
   hourlyWagePaise: number;
@@ -52,6 +53,7 @@ interface NearbyShiftsFeedProps {
   onClearFilters: () => void;
   onRetry: () => void;
   onClaim: (shiftId: string) => void;
+  onViewDetails: (shift: NearbyShiftDto) => void;
 }
 
 const RADIUS_OPTIONS = [2, 5, 10] as const;
@@ -117,6 +119,7 @@ export function NearbyShiftsFeed({
   onClearFilters,
   onRetry,
   onClaim,
+  onViewDetails,
 }: NearbyShiftsFeedProps) {
   const hasActiveFilters = selectedRole !== null || radiusKm !== 5 || !excludeConflicts;
   return (
@@ -246,7 +249,9 @@ export function NearbyShiftsFeed({
 
       {!loading && !error && shifts.length === 0 && (
         <Text style={mobileStyles.successText}>
-          No shifts near your current location right now. Pull down or tap Refresh to check again.
+          {hasActiveFilters
+            ? 'No shifts match your filters right now. Try a wider radius or Clear filters.'
+            : 'No shifts near your current location right now. Pull down or tap Refresh to check again.'}
         </Text>
       )}
 
@@ -268,23 +273,33 @@ export function NearbyShiftsFeed({
             <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
               {formatShiftTime(shift.startTime)} – {formatShiftTime(shift.endTime)}
             </Text>
-            <Pressable
-              onPress={() => onClaim(shift.id)}
-              disabled={busy}
-              accessibilityRole="button"
-              accessibilityLabel={`Claim ${shift.title} at ${shift.storeName}`}
-              accessibilityState={{ disabled: busy }}
-              style={[
-                mobileStyles.buttonBase,
-                mobileStyles.successButton,
-                { marginTop: 8 },
-                busy && { opacity: 0.55 },
-              ]}
-            >
-              <Text style={mobileStyles.buttonTextLight}>
-                {busy ? 'Claiming...' : 'Claim Shift'}
-              </Text>
-            </Pressable>
+            <View style={{ flexDirection: 'row', gap: 10, marginTop: 8 }}>
+              <Pressable
+                onPress={() => onClaim(shift.id)}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={`Claim ${shift.title} at ${shift.storeName}`}
+                accessibilityState={{ disabled: busy }}
+                style={[
+                  mobileStyles.buttonBase,
+                  mobileStyles.successButton,
+                  { flex: 1 },
+                  busy && { opacity: 0.55 },
+                ]}
+              >
+                <Text style={mobileStyles.buttonTextLight}>
+                  {busy ? 'Claiming...' : 'Claim Shift'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => onViewDetails(shift)}
+                accessibilityRole="button"
+                accessibilityLabel={`View details for ${shift.title} at ${shift.storeName}`}
+                style={[mobileStyles.buttonBase, mobileStyles.secondaryButton, { flex: 1 }]}
+              >
+                <Text style={mobileStyles.buttonTextDark}>View Details</Text>
+              </Pressable>
+            </View>
           </View>
         );
       })}

@@ -95,6 +95,16 @@ export default function WorkerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="shifts/[id]"
+        options={{
+          title: 'Shift Details',
+          tabBarLabel: 'Details',
+          tabBarAccessibilityLabel: 'Shift details',
+          href: null,
+          tabBarIcon: ({ focused }) => <TabBadgeIcon label="D" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="kyc"
         options={{
           title: 'KYC Verification',
