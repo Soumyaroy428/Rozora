@@ -1,4 +1,4 @@
-/* global require, __dirname, module */
+/* global require, __dirname, module, process */
 /* eslint-disable @typescript-eslint/no-require-imports */
 const { getDefaultConfig } = require('expo/metro-config');
 const path = require('path');
