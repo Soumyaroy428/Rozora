@@ -5,6 +5,7 @@ import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { clearSessionTokens, getAccessToken, refreshSession } from '../../src/lib/auth';
 import { cancelBooking, describeCancelError } from '../../src/lib/cancelBooking';
+import { openDirections } from '../../src/lib/navigation';
 import { notifySessionInvalidated } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
@@ -335,6 +336,19 @@ export default function MyShiftsScreen() {
                 <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
                   {formatPaise(booking.shift.totalWagePaise)} total
                 </Text>
+                <Pressable
+                  onPress={() =>
+                    void openDirections({
+                      storeName: booking.shift!.store.name,
+                      hubSlug: booking.shift!.store.hubSlug,
+                    })
+                  }
+                  accessibilityRole="button"
+                  accessibilityLabel={`Navigate to ${booking.shift.store.name}`}
+                  style={[mobileStyles.buttonBase, mobileStyles.secondaryButton, { marginTop: 4 }]}
+                >
+                  <Text style={mobileStyles.buttonTextDark}>Navigate to Store</Text>
+                </Pressable>
               </>
             ) : (
               <Text style={MOBILE_TYPOGRAPHY.muted}>Shift details unavailable</Text>

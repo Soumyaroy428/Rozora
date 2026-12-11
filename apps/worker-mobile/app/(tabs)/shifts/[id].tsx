@@ -7,6 +7,7 @@ import type { NearbyShiftDto } from '../../../src/components/NearbyShiftsFeed';
 import { ShiftInstructions } from '../../../src/components/ShiftInstructions';
 import { clearSessionTokens } from '../../../src/lib/auth';
 import { claimShift, describeClaimError } from '../../../src/lib/booking';
+import { openDirections } from '../../../src/lib/navigation';
 import { notifySessionInvalidated } from '../../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../../src/theme';
 
@@ -167,6 +168,20 @@ export default function ShiftDetailScreen() {
           <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
             Minimum trust tier: {shift.minTrustTier}
           </Text>
+          <Pressable
+            onPress={() =>
+              void openDirections({ storeName: shift.storeName, hubSlug: shift.hubSlug })
+            }
+            accessibilityRole="button"
+            accessibilityLabel={`Navigate to ${shift.storeName} in your maps app`}
+            style={[mobileStyles.buttonBase, mobileStyles.secondaryButton, { marginTop: 6 }]}
+          >
+            <Text style={mobileStyles.buttonTextDark}>Navigate to Store</Text>
+          </Pressable>
+          <Text style={MOBILE_TYPOGRAPHY.muted}>
+            Opens Google Maps with this store&apos;s location. Street address is confirmed by the
+            employer at the store.
+          </Text>
         </View>
 
         <View style={[mobileStyles.card, { gap: 8 }]}>
@@ -224,7 +239,7 @@ export default function ShiftDetailScreen() {
         </Pressable>
 
         <Text style={MOBILE_TYPOGRAPHY.muted}>
-          Details come from your nearby-shifts search. Map navigation opens in the next step.
+          Details come from your nearby-shifts search. Navigation opens your maps app.
         </Text>
       </ScrollView>
     </View>
