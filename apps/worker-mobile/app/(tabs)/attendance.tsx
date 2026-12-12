@@ -1,6 +1,7 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { CameraView, useCameraPermissions } from 'expo-camera';
 import { useRouter } from 'expo-router';
-import { useCallback, useEffect, useState } from 'react';
+import { useCallback, useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,6 +9,7 @@ import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { clearSessionTokens, getAccessToken, refreshSession } from '../../src/lib/auth';
 import { getCurrentPositionOnce } from '../../src/lib/location';
+import { extractQrToken } from '../../src/lib/qrScan';
 import { notifySessionInvalidated } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
@@ -77,6 +79,16 @@ export default function WorkerAttendanceScreen() {
   const [preparedKey, setPreparedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
+  const [permission, requestPermission] = useCameraPermissions();
+  const [scannerOpen, setScannerOpen] = useState(false);
+  const [scanError, setScanError] = useState<string | null>(null);
+  const scanHandledRef = useRef(false);
+
+  useEffect(() => {
+    if (scannerOpen) {
+      scanHandledRef.current = false;
+    }
+  }, [scannerOpen]);
 
   const form = useForm<CheckInFormValues>({
     resolver: zodResolver(checkInFormSchema),
@@ -292,7 +304,7 @@ export default function WorkerAttendanceScreen() {
                 returnKeyType="done"
                 editable={!busy}
                 accessibilityLabel="6-digit store QR code"
-                accessibilityHint="Type the live code shown at the store, or scan it in the next step"
+                accessibilityHint="Type the live code shown at the store, or tap Scan Store QR below"
                 style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
               />
             )}
@@ -300,6 +312,79 @@ export default function WorkerAttendanceScreen() {
           {qrError && (
             <Text style={mobileStyles.errorText} accessibilityLabel={qrError}>
               {qrError}
+            </Text>
+          )}
+
+          <Text style={MOBILE_TYPOGRAPHY.muted}>
+            Or scan the store QR with your camera. Rozora only reads the 6-digit code from it — the
+            server still verifies it at check-in.
+          </Text>
+          <Pressable
+            onPress={async () => {
+              setScanError(null);
+              if (!permission?.granted) {
+                const result = await requestPermission();
+                if (!result.granted) {
+                  setScanError(
+                    result.canAskAgain
+                      ? 'Camera permission is required to scan the store QR code.'
+                      : 'Camera permission is off. Enable it for Rozora Worker in Settings, then try again.',
+                  );
+                  return;
+                }
+              }
+              setScannerOpen(true);
+            }}
+            disabled={busy}
+            accessibilityRole="button"
+            accessibilityLabel="Scan store QR code with camera"
+            accessibilityState={{ disabled: busy }}
+            style={[
+              mobileStyles.buttonBase,
+              mobileStyles.secondaryButton,
+              busy && { opacity: 0.55 },
+            ]}
+          >
+            <Text style={mobileStyles.buttonTextDark}>Scan Store QR</Text>
+          </Pressable>
+
+          {scannerOpen && permission?.granted && (
+            <View style={{ gap: 10 }}>
+              <CameraView
+                style={{ height: 300, borderRadius: 16, overflow: 'hidden' }}
+                facing="back"
+                barcodeScannerSettings={{ barcodeTypes: ['qr'] }}
+                onBarcodeScanned={({ data }) => {
+                  if (scanHandledRef.current) return;
+                  const code = extractQrToken(data);
+                  if (!code) {
+                    setScanError('This QR code does not contain a valid 6-digit store code.');
+                    return;
+                  }
+                  scanHandledRef.current = true;
+                  form.setValue('qrToken', code, { shouldValidate: true });
+                  setPreparedKey(null);
+                  setScannerOpen(false);
+                }}
+              />
+              <Pressable
+                onPress={() => setScannerOpen(false)}
+                accessibilityRole="button"
+                accessibilityLabel="Close QR scanner"
+                style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+              >
+                <Text style={mobileStyles.buttonTextDark}>Cancel Scan</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {scanError && (
+            <Text
+              style={mobileStyles.errorText}
+              accessibilityLabel={scanError}
+              accessibilityLiveRegion="polite"
+            >
+              {scanError}
             </Text>
           )}
 
@@ -378,8 +463,8 @@ export default function WorkerAttendanceScreen() {
           </Pressable>
 
           <Text style={MOBILE_TYPOGRAPHY.muted}>
-            QR scanning comes next. Check-out also opens later — attendance is only final once
-            Rozora confirms it on the server.
+            Check-out also opens later — attendance is only final once Rozora confirms it on the
+            server.
           </Text>
           {selectedBooking?.shift?.title ? (
             <Text style={MOBILE_TYPOGRAPHY.muted}>Selected: {selectedBooking.shift.title}</Text>
