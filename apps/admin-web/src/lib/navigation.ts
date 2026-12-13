@@ -1,0 +1,102 @@
+/**
+ * Navigation metadata for the admin shell (CP-85).
+ *
+ * A single source drives the sidebar, the mobile drawer and breadcrumbs so
+ * labels can never drift between surfaces.
+ */
+
+export interface AdminNavItem {
+  href: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+}
+
+export const ADMIN_BRAND = 'ROZORA ADMIN';
+
+export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
+  {
+    href: '/',
+    label: 'KYC Queue',
+    shortLabel: 'KYC',
+    description: 'Review pending worker and employer KYC submissions',
+  },
+  {
+    href: '/disputes',
+    label: 'Disputes',
+    shortLabel: 'Disputes',
+    description: 'Resolve attendance disputes and reliability penalties',
+  },
+  {
+    href: '/permissions',
+    label: 'Access Matrix',
+    shortLabel: 'Access',
+    description: 'Permission registry and role matrix',
+  },
+  {
+    href: '/status',
+    label: 'System Status',
+    shortLabel: 'Status',
+    description: 'Bootstrap and environment diagnostics',
+  },
+];
+
+export function findNavItem(pathname: string): AdminNavItem | undefined {
+  if (pathname === '/') return ADMIN_NAV_ITEMS[0];
+  return ADMIN_NAV_ITEMS.find(
+    (item) => item.href !== '/' && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
+  );
+}
+
+export function isNavItemActive(pathname: string, href: string): boolean {
+  if (href === '/') return pathname === '/';
+  return pathname === href || pathname.startsWith(`${href}/`);
+}
+
+export interface AdminBreadcrumb {
+  label: string;
+  href?: string;
+}
+
+function humanizeSegment(segment: string): string {
+  return segment
+    .split('-')
+    .filter(Boolean)
+    .map((part) => part.charAt(0).toUpperCase() + part.slice(1))
+    .join(' ');
+}
+
+/** Builds `Admin / <section>` for known routes and a humanized fallback otherwise. */
+export function buildBreadcrumbs(pathname: string): AdminBreadcrumb[] {
+  const items: AdminBreadcrumb[] = [{ href: '/', label: 'Admin' }];
+  const match = findNavItem(pathname);
+
+  if (match) {
+    const remainder = pathname
+      .slice(match.href === '/' ? 1 : match.href.length)
+      .split('/')
+      .filter(Boolean);
+    items.push({ label: match.label, href: remainder.length > 0 ? match.href : undefined });
+    for (const segment of remainder) {
+      items.push({ label: humanizeSegment(segment) });
+    }
+    return items;
+  }
+
+  const segments = pathname.split('/').filter(Boolean);
+  for (const segment of segments) {
+    items.push({ label: humanizeSegment(segment) });
+  }
+  return items;
+}
+
+/** Initials for the header avatar; never exposes more than two characters. */
+export function initialsFor(name: string | undefined, phone: string | undefined): string {
+  const trimmed = name?.trim();
+  if (trimmed) {
+    const parts = trimmed.split(/\s+/).slice(0, 2);
+    return parts.map((part) => part.charAt(0).toUpperCase()).join('');
+  }
+  const digits = phone?.replace(/\D/g, '') ?? '';
+  return digits.slice(-2) || 'AD';
+}

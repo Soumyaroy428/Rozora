@@ -2,30 +2,156 @@
 
 import Link from 'next/link';
 import { usePathname } from 'next/navigation';
-import { useEffect, useState } from 'react';
+import { useEffect, useRef, useState } from 'react';
 import { useAdminAuth } from './admin-auth-provider';
+import { AdminBreadcrumbs } from './admin-breadcrumbs';
+import { AdminUserMenu } from './admin-user-menu';
+import { Badge } from './ui/primitives';
+import { ADMIN_BRAND, ADMIN_NAV_ITEMS, initialsFor, isNavItemActive } from '../lib/navigation';
 
-const ADMIN_NAV_ITEMS = [
-  { href: '/', label: 'KYC Queue' },
-  { href: '/disputes', label: 'Disputes' },
-  { href: '/permissions', label: 'Access Matrix' },
-  { href: '/status', label: 'System Status' },
-];
+function NavIcon({ href }: { href: string }) {
+  const className = 'h-4 w-4 shrink-0';
+  if (href === '/') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"
+          stroke="currentColor"
+          strokeWidth="1.8"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
+  if (href === '/disputes') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M12 3v18M5 7h14M7 7l-3 6a3 3 0 0 0 6 0L7 7Zm10 0-3 6a3 3 0 0 0 6 0l-3-6Z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  if (href === '/permissions') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M12 3 4.5 6v5.5c0 4.4 3.2 8.4 7.5 9.5 4.3-1.1 7.5-5.1 7.5-9.5V6L12 3Z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="m9 12 2 2 4-4"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
+  return (
+    <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+      <path
+        d="M4 17h2l2-5 2 8 3-14 2 9 2-4h3"
+        stroke="currentColor"
+        strokeWidth="1.6"
+        strokeLinecap="round"
+        strokeLinejoin="round"
+      />
+    </svg>
+  );
+}
 
-const PUBLIC_PATHS = ['/sign-in', '/status'];
+function NavLink({
+  href,
+  label,
+  onNavigate,
+}: {
+  href: string;
+  label: string;
+  onNavigate?: () => void;
+}) {
+  const pathname = usePathname();
+  const active = isNavItemActive(pathname, href);
+  return (
+    <Link
+      href={href}
+      onClick={onNavigate}
+      aria-current={active ? 'page' : undefined}
+      className={`flex items-center gap-2.5 rounded-lg px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-teal-700 ${
+        active
+          ? 'bg-teal-700 text-white shadow-sm'
+          : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
+      }`}
+    >
+      <NavIcon href={href} />
+      {label}
+    </Link>
+  );
+}
+
+function NavLinks({ onNavigate }: { onNavigate?: () => void }) {
+  return (
+    <div className="flex flex-col gap-1">
+      {ADMIN_NAV_ITEMS.map((item) => (
+        <NavLink key={item.href} href={item.href} label={item.label} onNavigate={onNavigate} />
+      ))}
+    </div>
+  );
+}
 
 export function AdminShell({ children }: { children: React.ReactNode }) {
   const pathname = usePathname();
   const { status, user, signOut } = useAdminAuth();
-  const [mobileOpen, setMobileOpen] = useState(false);
+  const [drawerOpen, setDrawerOpen] = useState(false);
+  const drawerRef = useRef<HTMLDivElement>(null);
+  const closeButtonRef = useRef<HTMLButtonElement>(null);
 
   useEffect(() => {
-    function handleKeyDown(e: KeyboardEvent) {
-      if (e.key === 'Escape') setMobileOpen(false);
+    setDrawerOpen(false);
+  }, [pathname]);
+
+  useEffect(() => {
+    if (!drawerOpen) return;
+
+    function onKeyDown(event: KeyboardEvent) {
+      if (event.key === 'Escape') {
+        setDrawerOpen(false);
+        return;
+      }
+      if (event.key !== 'Tab' || !drawerRef.current) return;
+
+      const focusable = drawerRef.current.querySelectorAll<HTMLElement>(
+        'a[href], button:not([disabled]), [tabindex]:not([tabindex="-1"])',
+      );
+      if (focusable.length === 0) return;
+      const first = focusable[0];
+      const last = focusable[focusable.length - 1];
+
+      if (event.shiftKey && document.activeElement === first) {
+        event.preventDefault();
+        last.focus();
+      } else if (!event.shiftKey && document.activeElement === last) {
+        event.preventDefault();
+        first.focus();
+      }
     }
-    window.addEventListener('keydown', handleKeyDown);
-    return () => window.removeEventListener('keydown', handleKeyDown);
-  }, []);
+
+    const previousOverflow = document.body.style.overflow;
+    document.body.style.overflow = 'hidden';
+    document.addEventListener('keydown', onKeyDown);
+    closeButtonRef.current?.focus();
+
+    return () => {
+      document.body.style.overflow = previousOverflow;
+      document.removeEventListener('keydown', onKeyDown);
+    };
+  }, [drawerOpen]);
 
   if (pathname === '/sign-in') {
     return <>{children}</>;
@@ -42,126 +168,179 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   }
 
   const signedIn = status === 'authenticated';
-  const publicPage = PUBLIC_PATHS.includes(pathname);
+  const publicPage = pathname === '/status';
+  const displayName = user?.fullName ?? user?.phone ?? 'Admin';
 
   return (
-    <div className="min-h-screen bg-slate-50 md:flex">
+    <div className="flex min-h-screen bg-slate-50">
       <aside
         aria-label="Admin navigation"
-        className="hidden border-r border-slate-200 bg-white md:flex md:w-56 md:shrink-0 md:flex-col"
+        className="hidden border-r border-slate-200 bg-white lg:flex lg:w-64 lg:shrink-0 lg:flex-col"
       >
-        <div className="border-b border-slate-200 px-5 py-4">
-          <Link href="/" className="text-base font-extrabold tracking-tight text-teal-800">
-            ROZORA ADMIN
+        <div className="flex h-16 items-center border-b border-slate-200 px-5">
+          <Link
+            href="/"
+            className="text-base font-extrabold tracking-tight text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
+          >
+            {ADMIN_BRAND}
           </Link>
         </div>
-        <nav className="flex flex-1 flex-col gap-1 p-3">
-          {ADMIN_NAV_ITEMS.map((item) => {
-            const active = pathname === item.href;
-            return (
-              <Link
-                key={item.href}
-                href={item.href}
-                className={`rounded-md px-3 py-2 text-sm font-semibold transition-colors focus:outline-none focus:ring-2 focus:ring-teal-700 ${
-                  active
-                    ? 'bg-teal-700 text-white'
-                    : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                }`}
-              >
-                {item.label}
-              </Link>
-            );
-          })}
+
+        <nav className="flex-1 overflow-y-auto p-3">
+          <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            Operations
+          </p>
+          <NavLinks />
         </nav>
+
         <div className="border-t border-slate-200 p-4">
           {signedIn ? (
-            <div className="grid gap-2">
-              <div className="text-xs text-slate-500">
-                Signed in
-                <div className="truncate font-semibold text-slate-900">
-                  {user?.fullName ?? user?.phone ?? 'Admin'}
+            <div className="rounded-lg bg-slate-50 p-3">
+              <div className="flex items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="flex h-8 w-8 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white"
+                >
+                  {initialsFor(user?.fullName, user?.phone)}
+                </span>
+                <div className="min-w-0">
+                  <div className="truncate text-sm font-semibold text-slate-900">{displayName}</div>
+                  <div className="truncate font-mono text-[11px] text-slate-400">{user?.phone}</div>
                 </div>
-                <div className="font-mono text-[11px] text-slate-400">{user?.phone}</div>
               </div>
-              <button
-                type="button"
-                onClick={() => void signOut()}
-                className="rounded-md border border-slate-300 px-3 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
-              >
-                Sign out
-              </button>
+              <div className="mt-2 flex items-center justify-between gap-2">
+                <Badge tone="success">ADMIN</Badge>
+                <button
+                  type="button"
+                  onClick={signOut}
+                  className="rounded-md px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700"
+                >
+                  Sign out
+                </button>
+              </div>
             </div>
           ) : (
             <Link
               href="/sign-in"
-              className="block rounded-md bg-teal-700 px-3 py-2 text-center text-xs font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              className="block rounded-md bg-teal-700 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
             >
               Admin sign in
             </Link>
           )}
+          <p className="mt-3 text-[11px] text-slate-400">Rozora Ops &amp; Trust Console</p>
         </div>
       </aside>
 
-      <div className="flex min-w-0 flex-1 flex-col">
-        <header className="flex items-center justify-between border-b border-slate-200 bg-white px-4 py-3 md:hidden">
+      {drawerOpen && (
+        <div className="fixed inset-0 z-50 lg:hidden">
           <button
             type="button"
-            aria-label="Toggle admin navigation"
-            aria-expanded={mobileOpen}
-            aria-controls="mobile-admin-nav"
-            onClick={() => setMobileOpen((prev) => !prev)}
-            className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
+            aria-label="Close navigation"
+            onClick={() => setDrawerOpen(false)}
+            className="absolute inset-0 cursor-default bg-slate-900/40"
+          />
+          <div
+            id="admin-mobile-nav"
+            ref={drawerRef}
+            role="dialog"
+            aria-modal="true"
+            aria-label="Admin navigation"
+            className="absolute inset-y-0 left-0 flex w-72 max-w-[85vw] flex-col bg-white shadow-xl"
           >
-            {mobileOpen ? 'Close' : 'Menu'}
+            <div className="flex h-16 items-center justify-between border-b border-slate-200 px-4">
+              <Link
+                href="/"
+                onClick={() => setDrawerOpen(false)}
+                className="text-base font-extrabold tracking-tight text-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              >
+                {ADMIN_BRAND}
+              </Link>
+              <button
+                ref={closeButtonRef}
+                type="button"
+                onClick={() => setDrawerOpen(false)}
+                aria-label="Close navigation"
+                className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              >
+                Close
+              </button>
+            </div>
+
+            <nav className="flex-1 overflow-y-auto p-3">
+              <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+                Operations
+              </p>
+              <NavLinks onNavigate={() => setDrawerOpen(false)} />
+            </nav>
+
+            <div className="border-t border-slate-200 p-4">
+              {signedIn ? (
+                <div className="flex items-center gap-2">
+                  <span
+                    aria-hidden="true"
+                    className="flex h-9 w-9 shrink-0 items-center justify-center rounded-full bg-teal-700 text-xs font-bold text-white"
+                  >
+                    {initialsFor(user?.fullName, user?.phone)}
+                  </span>
+                  <div className="min-w-0 flex-1">
+                    <div className="truncate text-sm font-semibold text-slate-900">
+                      {displayName}
+                    </div>
+                    <div className="truncate font-mono text-[11px] text-slate-400">
+                      {user?.phone}
+                    </div>
+                  </div>
+                  <Badge tone="success">ADMIN</Badge>
+                </div>
+              ) : (
+                <Link
+                  href="/sign-in"
+                  onClick={() => setDrawerOpen(false)}
+                  className="block rounded-md bg-teal-700 px-3 py-2 text-center text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
+                >
+                  Admin sign in
+                </Link>
+              )}
+            </div>
+          </div>
+        </div>
+      )}
+
+      <div className="flex min-w-0 flex-1 flex-col">
+        <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
+          <button
+            type="button"
+            aria-label="Open navigation"
+            aria-expanded={drawerOpen}
+            aria-controls="admin-mobile-nav"
+            onClick={() => setDrawerOpen(true)}
+            className="rounded-md border border-slate-200 p-2 text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700 lg:hidden"
+          >
+            <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className="h-4 w-4">
+              <path
+                d="M4 7h16M4 12h16M4 17h16"
+                stroke="currentColor"
+                strokeWidth="1.8"
+                strokeLinecap="round"
+              />
+            </svg>
           </button>
-          <Link href="/" className="text-base font-extrabold tracking-tight text-teal-800">
-            ROZORA ADMIN
-          </Link>
+
+          <div className="min-w-0 flex-1">
+            <AdminBreadcrumbs />
+          </div>
+
           {signedIn ? (
-            <button
-              type="button"
-              onClick={() => void signOut()}
-              className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
-            >
-              Sign out
-            </button>
+            <AdminUserMenu />
           ) : (
             <Link
               href="/sign-in"
-              className="rounded-md border border-slate-200 px-2.5 py-1.5 text-xs font-semibold text-teal-800 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
+              className="rounded-md bg-teal-700 px-3 py-1.5 text-xs font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700"
             >
-              Sign in
+              Admin sign in
             </Link>
           )}
         </header>
-
-        {mobileOpen && (
-          <nav
-            id="mobile-admin-nav"
-            aria-label="Mobile admin navigation"
-            className="border-b border-slate-200 bg-white px-4 py-3 md:hidden"
-          >
-            <div className="flex flex-col gap-1">
-              {ADMIN_NAV_ITEMS.map((item) => {
-                const active = pathname === item.href;
-                return (
-                  <Link
-                    key={item.href}
-                    href={item.href}
-                    onClick={() => setMobileOpen(false)}
-                    className={`rounded-md px-3 py-2 text-sm font-semibold focus:outline-none focus:ring-2 focus:ring-teal-700 ${
-                      active
-                        ? 'bg-teal-700 text-white'
-                        : 'text-slate-600 hover:bg-slate-100 hover:text-slate-900'
-                    }`}
-                  >
-                    {item.label}
-                  </Link>
-                );
-              })}
-            </div>
-          </nav>
-        )}
 
         <div className="flex-1">
           {signedIn || publicPage ? (
@@ -184,6 +363,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
             </main>
           )}
         </div>
+
         <footer className="border-t border-slate-200 bg-white px-6 py-4 text-xs text-slate-500">
           Rozora Ops &amp; Trust Console
         </footer>

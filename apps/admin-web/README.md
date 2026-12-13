@@ -55,6 +55,36 @@ dev seed creates `+919000000000`). Existing ADMIN users keep their DB role after
 OTP verification; every registered `/api/v1/admin/*` route is guarded by
 `requireRole('ADMIN')`.
 
+## Dashboard shell (CP-85)
+
+- Responsive navigation: persistent sidebar from `lg`, slide-over drawer below
+  `lg` with backdrop, Escape-to-close, focus trap, body scroll lock and
+  close-on-route-change.
+- Sticky header with breadcrumbs derived from `src/lib/navigation.ts` (one
+  source for nav labels, page labels and breadcrumb segments) and the account
+  user menu.
+- User menu: avatar initials, server-confirmed role badge, account phone,
+  Access Matrix / System Status shortcuts and sign-out. Closes on outside click
+  or Escape and returns focus to the trigger.
+- The `/sign-in` route intentionally bypasses the shell; `/status` stays
+  reachable without a session.
+- Layout verified at mobile (390 px), tablet (768 px) and desktop (1280 px).
+
+## Dashboard shell (CP-85)
+
+- Responsive navigation: persistent sidebar from `lg`, slide-over drawer below
+  `lg` with backdrop, Escape-to-close, focus trap, body scroll lock and
+  close-on-route-change.
+- Sticky header with breadcrumbs derived from `src/lib/navigation.ts` (one
+  source for nav labels, page labels and breadcrumb segments) and the account
+  user menu.
+- User menu: avatar initials, server-confirmed role badge, account phone,
+  Access Matrix / System Status shortcuts and sign-out. Closes on outside click
+  or Escape and returns focus to the trigger.
+- The `/sign-in` route intentionally bypasses the shell; `/status` stays
+  reachable without a session.
+- Layout verified at mobile (390 px), tablet (768 px) and desktop (1280 px).
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
