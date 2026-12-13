@@ -11,6 +11,48 @@ import { ADMIN_BRAND, ADMIN_NAV_ITEMS, initialsFor, isNavItemActive } from '../l
 
 function NavIcon({ href }: { href: string }) {
   const className = 'h-4 w-4 shrink-0';
+  if (href === '/dashboard') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <rect
+          x="3.5"
+          y="3.5"
+          width="7"
+          height="7"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+        <rect
+          x="13.5"
+          y="3.5"
+          width="7"
+          height="7"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+        <rect
+          x="3.5"
+          y="13.5"
+          width="7"
+          height="7"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+        <rect
+          x="13.5"
+          y="13.5"
+          width="7"
+          height="7"
+          rx="1.5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+        />
+      </svg>
+    );
+  }
   if (href === '/') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

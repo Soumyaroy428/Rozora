@@ -85,6 +85,21 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   reachable without a session.
 - Layout verified at mobile (390 px), tablet (768 px) and desktop (1280 px).
 
+## Operations dashboard (CP-86)
+
+- `/dashboard` shows only values from registered routes:
+  - `GET /api/v1/health` (public) — Postgres/Redis liveness and the
+    server-reported timestamp.
+  - `GET /api/v1/admin/ping` (ADMIN) — reachability plus measured round-trip ms.
+- Business metrics (pending KYC, open disputes, active shifts, pending payouts)
+  have **no** registered admin endpoints. They render as "awaiting endpoint"
+  with their verified source note — never as zeros, placeholders or estimates.
+- Loading skeletons, per-card error banners (including health `503` dependency
+  messages and `403` permission denials) and refresh states are implemented in
+  `src/lib/metrics.ts` + `src/app/dashboard/operations-dashboard.tsx`.
+- "Last checked" is the client refresh time; the dependency timestamp is the
+  server's own `timestamp` value.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -108,10 +123,11 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 
 ## Existing routes
 
-| Route          | Purpose                                           |
-| -------------- | ------------------------------------------------- |
-| `/`            | KYC review queue (actions hidden until API ships) |
-| `/disputes`    | Dispute resolution (form hidden until API ships)  |
-| `/sign-in`     | Admin OTP sign-in (CP-83)                         |
-| `/permissions` | Permission registry and role matrix (CP-84)       |
-| `/status`      | Bootstrap/environment diagnostics (CP-82)         |
+| Route          | Purpose                                             |
+| -------------- | --------------------------------------------------- |
+| `/dashboard`   | Operations dashboard (verified metrics only, CP-86) |
+| `/`            | KYC review queue (actions hidden until API ships)   |
+| `/disputes`    | Dispute resolution (form hidden until API ships)    |
+| `/sign-in`     | Admin OTP sign-in (CP-83)                           |
+| `/permissions` | Permission registry and role matrix (CP-84)         |
+| `/status`      | Bootstrap/environment diagnostics (CP-82)           |

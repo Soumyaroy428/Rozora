@@ -16,6 +16,12 @@ export const ADMIN_BRAND = 'ROZORA ADMIN';
 
 export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
   {
+    href: '/dashboard',
+    label: 'Dashboard',
+    shortLabel: 'Home',
+    description: 'Operational metrics connected to verified endpoints',
+  },
+  {
     href: '/',
     label: 'KYC Queue',
     shortLabel: 'KYC',

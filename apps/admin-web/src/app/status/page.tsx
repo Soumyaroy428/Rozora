@@ -9,6 +9,11 @@ export const metadata: Metadata = {
 
 const ADMIN_ROUTES = [
   {
+    href: '/dashboard',
+    label: 'Operations dashboard',
+    description: 'Live platform health plus honest unavailable operational metrics (CP-86).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',
