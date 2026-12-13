@@ -86,6 +86,15 @@ export default function WorkerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="attendance-history"
+        options={{
+          title: 'Attendance History',
+          tabBarLabel: 'History',
+          tabBarAccessibilityLabel: 'Attendance history tab',
+          tabBarIcon: ({ focused }) => <TabBadgeIcon label="H" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="earnings"
         options={{
           title: 'Earnings & Payouts',
