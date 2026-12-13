@@ -104,6 +104,15 @@ export default function WorkerTabsLayout() {
         }}
       />
       <Tabs.Screen
+        name="notifications"
+        options={{
+          title: 'Notifications',
+          tabBarLabel: 'Notifications',
+          tabBarAccessibilityLabel: 'Notifications tab',
+          tabBarIcon: ({ focused }) => <TabBadgeIcon label="N" focused={focused} />,
+        }}
+      />
+      <Tabs.Screen
         name="profile"
         options={{
           title: 'My Profile',
