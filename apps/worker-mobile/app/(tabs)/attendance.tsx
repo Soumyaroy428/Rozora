@@ -44,6 +44,42 @@ const http = new HttpClient(API_BASE);
  * - Attendance is NEVER marked locally as final: only a future server
  *   response can confirm check-in (CP-74).
  */
+interface CheckInResult {
+  id: string;
+  status: string;
+  checkInAt?: string | null;
+  checkInDistanceM?: number | null;
+  checkInSelfieKey?: string | null;
+}
+
+const CHECKIN_ERROR_COPY: Record<string, string> = {
+  BOOKING_NOT_FOUND: 'This booking could not be found. Refresh your confirmed shifts.',
+  FORBIDDEN: 'Only the assigned worker can check in to this shift.',
+  INVALID_BOOKING_STATE: 'This shift can no longer be checked in to from its current status.',
+  EXPIRED_QR_TOKEN:
+    'That store code has expired. Scan or type the live code on screen and try again.',
+  QR_TOKEN_REPLAYED: 'That store code was already used. Ask the store for the current code.',
+  STORE_NOT_FOUND: 'The store for this shift could not be found.',
+};
+
+function describeCheckInError(err: unknown): string {
+  if (err instanceof ApiClientError && err.code && CHECKIN_ERROR_COPY[err.code]) {
+    return CHECKIN_ERROR_COPY[err.code]!;
+  }
+  if (err instanceof ApiClientError && err.status === 422) {
+    return 'The store rejected this check-in. Move inside the store geofence and use the live code, then try again.';
+  }
+  if (err instanceof ApiClientError) return err.message;
+  if (err instanceof Error) return err.message;
+  return 'Check-in failed. Your code, GPS, and selfie prep are kept — tap Check In to retry.';
+}
+
+function formatDistanceMeters(meters: number | null | undefined): string {
+  if (typeof meters !== 'number' || !Number.isFinite(meters) || meters < 0) return '—';
+  if (meters < 1000) return `${Math.round(meters)} m`;
+  return `${(meters / 1000).toFixed(1)} km`;
+}
+
 interface WorkerBooking {
   id: string;
   status: string;
@@ -95,6 +131,9 @@ export default function WorkerAttendanceScreen() {
   const [capturingSelfie, setCapturingSelfie] = useState(false);
   const [uploadingSelfie, setUploadingSelfie] = useState(false);
   const [selfieUploadedKey, setSelfieUploadedKey] = useState<string | null>(null);
+  const [submittingCheckIn, setSubmittingCheckIn] = useState(false);
+  const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
+  const [checkInError, setCheckInError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const scanHandledRef = useRef(false);
@@ -250,9 +289,47 @@ export default function WorkerAttendanceScreen() {
     }
   }
 
+  async function handleSubmitCheckIn() {
+    if (!selectedBookingId || !coords || !selfieUploadedKey || submittingCheckIn) return;
+    setCheckInError(null);
+    setCheckInResult(null);
+    setSubmittingCheckIn(true);
+    try {
+      const qrToken = form.getValues('qrToken');
+      const result = await withAuthRetry(() =>
+        http.request<CheckInResult>(`/api/v1/bookings/${selectedBookingId}/check-in`, {
+          method: 'POST',
+          body: JSON.stringify({
+            qrToken,
+            lat: coords.lat,
+            lng: coords.lng,
+            selfieObjectKey: selfieUploadedKey,
+          }),
+        }),
+      );
+      setCheckInResult(result);
+      await loadBookings();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      if (err instanceof ApiClientError && err.status === 404) {
+        setCheckInError(
+          'Check-in is not available yet (server endpoint not live). Your prep is kept — nothing was submitted.',
+        );
+        return;
+      }
+      setCheckInError(describeCheckInError(err));
+    } finally {
+      setSubmittingCheckIn(false);
+    }
+  }
+
   const selectedBooking = bookings.find((booking) => booking.id === selectedBookingId) ?? null;
   const qrError = form.formState.errors.qrToken?.message;
-  const busy = preparing || locating || capturingSelfie || uploadingSelfie;
+  const busy = preparing || locating || capturingSelfie || uploadingSelfie || submittingCheckIn;
+  const isConfirmed = checkInResult?.status === 'CHECKED_IN';
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -263,14 +340,68 @@ export default function WorkerAttendanceScreen() {
           the store. Final check-in is confirmed by Rozora&apos;s server only.
         </Text>
 
-        <View style={[mobileStyles.card, { gap: 8 }]}>
-          <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Check-in unavailable right now</Text>
-          <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-            Rozora&apos;s check-in endpoint is not live yet, so check-in can&apos;t be completed
-            from the app today. You can still prepare your shift, code, and GPS below — nothing here
-            marks attendance as done.
-          </Text>
-        </View>
+        {isConfirmed && checkInResult ? (
+          <View
+            style={[mobileStyles.card, { gap: 8 }]}
+            accessibilityLabel="Check-in confirmed by server"
+          >
+            <Text style={[MOBILE_TYPOGRAPHY.cardTitle, { color: ROZORA_COLORS.success }]}>
+              Checked in ✓
+            </Text>
+            <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+              Rozora confirmed your check-in. Reference: {checkInResult.id}
+            </Text>
+            {checkInResult.checkInAt ? (
+              <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                Checked in at {formatShiftTime(checkInResult.checkInAt)}
+              </Text>
+            ) : null}
+            <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+              Server distance: {formatDistanceMeters(checkInResult.checkInDistanceM)}
+            </Text>
+            {checkInResult.checkInSelfieKey ? (
+              <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                Selfie: {checkInResult.checkInSelfieKey}
+              </Text>
+            ) : null}
+            <Text style={MOBILE_TYPOGRAPHY.muted}>
+              Status: {checkInResult.status}. Check-out opens at the end of your shift.
+            </Text>
+          </View>
+        ) : checkInResult ? (
+          <View style={[mobileStyles.card, { gap: 8 }]}>
+            <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Check-in pending verification</Text>
+            <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+              Rozora received your check-in (status: {checkInResult.status}) but it is not final
+              yet. Refresh your shifts to see the confirmed status — do not check in again.
+            </Text>
+          </View>
+        ) : (
+          <View style={[mobileStyles.card, { gap: 8 }]}>
+            <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Check-in endpoint launching soon</Text>
+            <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+              Rozora&apos;s check-in endpoint is not live yet, so the final submit below will
+              honestly report unavailable until it launches. Your shift, code, GPS, and selfie prep
+              are kept on this screen — nothing here marks attendance as done.
+            </Text>
+          </View>
+        )}
+
+        {checkInError && (
+          <View style={{ gap: 8 }}>
+            <Text
+              style={mobileStyles.errorText}
+              accessibilityLabel={`Check-in error: ${checkInError}`}
+              accessibilityLiveRegion="polite"
+            >
+              {checkInError}
+            </Text>
+            <Text style={MOBILE_TYPOGRAPHY.muted}>
+              Nothing was confirmed. Your code, GPS, and selfie are kept — fix the issue above and
+              tap Check In again.
+            </Text>
+          </View>
+        )}
 
         {loadingBookings && (
           <ActivityIndicator
@@ -639,14 +770,49 @@ export default function WorkerAttendanceScreen() {
           )}
 
           <Pressable
-            disabled
+            onPress={() => void handleSubmitCheckIn()}
+            disabled={
+              submittingCheckIn || !selectedBooking || !coords || !selfieUploadedKey || isConfirmed
+            }
             accessibilityRole="button"
-            accessibilityLabel="Check in unavailable until the server endpoint is live"
-            accessibilityState={{ disabled: true }}
-            style={[mobileStyles.buttonBase, mobileStyles.successButton, { opacity: 0.55 }]}
+            accessibilityLabel={
+              isConfirmed ? 'Already checked in' : 'Submit check-in for Rozora server verification'
+            }
+            accessibilityState={{
+              disabled:
+                submittingCheckIn ||
+                !selectedBooking ||
+                !coords ||
+                !selfieUploadedKey ||
+                isConfirmed,
+            }}
+            style={[
+              mobileStyles.buttonBase,
+              mobileStyles.successButton,
+              (submittingCheckIn ||
+                !selectedBooking ||
+                !coords ||
+                !selfieUploadedKey ||
+                isConfirmed) && { opacity: 0.55 },
+            ]}
           >
-            <Text style={mobileStyles.buttonTextLight}>Check In (Unavailable)</Text>
+            <Text style={mobileStyles.buttonTextLight}>
+              {submittingCheckIn
+                ? 'Submitting to Rozora...'
+                : isConfirmed
+                  ? 'Checked In ✓'
+                  : 'Check In'}
+            </Text>
           </Pressable>
+          {!isConfirmed && (!selectedBooking || !coords || !selfieUploadedKey) && (
+            <Text style={MOBILE_TYPOGRAPHY.muted}>
+              {!selectedBooking
+                ? 'Pick a confirmed shift to enable check-in.'
+                : !coords
+                  ? 'Capture GPS to enable check-in.'
+                  : 'Take and use a selfie to enable check-in.'}
+            </Text>
+          )}
 
           <Text style={MOBILE_TYPOGRAPHY.muted}>
             Check-out also opens later — attendance is only final once Rozora confirms it on the
