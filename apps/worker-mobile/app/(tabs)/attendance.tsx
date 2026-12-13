@@ -39,10 +39,14 @@ const http = new HttpClient(API_BASE);
  * - Real preparation steps wired here: CONFIRMED booking picker from
  *   `GET /api/v1/bookings`, typed 6-digit QR (CP-72 adds scanning), CP-62
  *   foreground GPS capture, and real signed selfie upload URL request
- *   (`POST /api/v1/attendance/selfie-upload-url`). Check-out likewise has no
- *   route yet (CP-75) and is not faked.
- * - Attendance is NEVER marked locally as final: only a future server
- *   response can confirm check-in (CP-74).
+ *   (`POST /api/v1/attendance/selfie-upload-url`).
+ * - Check-out (CP-75) uses the verified `AttendanceService.checkOut` rules:
+ *   booking exists (404), owner-only (403), and status must be CHECKED_IN
+ *   (409) -> COMPLETED with `checkOutAt`. The service has no end-time gate, so
+ *   the app does not invent one. Its HTTP route is also absent, so submit
+ *   honestly reports unavailable; completion is NEVER marked locally.
+ * - Attendance is NEVER marked locally as final: only a server response can
+ *   confirm check-in (CP-74) or completion (CP-75).
  */
 interface CheckInResult {
   id: string;
@@ -50,6 +54,12 @@ interface CheckInResult {
   checkInAt?: string | null;
   checkInDistanceM?: number | null;
   checkInSelfieKey?: string | null;
+}
+
+interface CheckOutResult {
+  id: string;
+  status: string;
+  checkOutAt?: string | null;
 }
 
 const CHECKIN_ERROR_COPY: Record<string, string> = {
@@ -74,6 +84,22 @@ function describeCheckInError(err: unknown): string {
   return 'Check-in failed. Your code, GPS, and selfie prep are kept — tap Check In to retry.';
 }
 
+const CHECKOUT_ERROR_COPY: Record<string, string> = {
+  BOOKING_NOT_FOUND: 'This booking could not be found. Refresh your shifts.',
+  FORBIDDEN: 'Only the assigned worker can check out of this shift.',
+  INVALID_BOOKING_STATE:
+    'You can only check out after Rozora confirms your check-in for this shift.',
+};
+
+function describeCheckOutError(err: unknown): string {
+  if (err instanceof ApiClientError && err.code && CHECKOUT_ERROR_COPY[err.code]) {
+    return CHECKOUT_ERROR_COPY[err.code]!;
+  }
+  if (err instanceof ApiClientError) return err.message;
+  if (err instanceof Error) return err.message;
+  return 'Check-out failed. Nothing was completed — tap Check Out to retry.';
+}
+
 function formatDistanceMeters(meters: number | null | undefined): string {
   if (typeof meters !== 'number' || !Number.isFinite(meters) || meters < 0) return '—';
   if (meters < 1000) return `${Math.round(meters)} m`;
@@ -83,6 +109,8 @@ function formatDistanceMeters(meters: number | null | undefined): string {
 interface WorkerBooking {
   id: string;
   status: string;
+  checkInAt?: string | null;
+  checkOutAt?: string | null;
   shift: {
     id: string;
     title: string;
@@ -134,6 +162,9 @@ export default function WorkerAttendanceScreen() {
   const [submittingCheckIn, setSubmittingCheckIn] = useState(false);
   const [checkInResult, setCheckInResult] = useState<CheckInResult | null>(null);
   const [checkInError, setCheckInError] = useState<string | null>(null);
+  const [submittingCheckOut, setSubmittingCheckOut] = useState(false);
+  const [checkOutResult, setCheckOutResult] = useState<CheckOutResult | null>(null);
+  const [checkOutError, setCheckOutError] = useState<string | null>(null);
   const cameraRef = useRef<CameraView>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const scanHandledRef = useRef(false);
@@ -180,13 +211,20 @@ export default function WorkerAttendanceScreen() {
       const res = await withAuthRetry(() =>
         http.request<{ bookings: WorkerBooking[] }>('/api/v1/bookings'),
       );
-      const confirmed = res.bookings.filter((booking) => booking.status === 'CONFIRMED');
-      setBookings(confirmed);
-      setSelectedBookingId((prev) =>
-        prev && confirmed.some((booking) => booking.id === prev)
-          ? prev
-          : (confirmed[0]?.id ?? null),
+      // CHECKED_IN bookings stay listed so the worker can check out; all
+      // completion still comes only from the server (CP-75).
+      const active = res.bookings.filter(
+        (booking) => booking.status === 'CONFIRMED' || booking.status === 'CHECKED_IN',
       );
+      setBookings(active);
+      setSelectedBookingId((prev) => {
+        // Keep the current selection even after the server completes it and it
+        // leaves the active list, so the COMPLETED confirmation stays attached
+        // to that booking rather than a different shift.
+        if (prev) return prev;
+        const checkedIn = active.find((booking) => booking.status === 'CHECKED_IN');
+        return checkedIn?.id ?? active[0]?.id ?? null;
+      });
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         await handleSessionExpired();
@@ -314,7 +352,7 @@ export default function WorkerAttendanceScreen() {
         await handleSessionExpired();
         return;
       }
-      if (err instanceof ApiClientError && err.status === 404) {
+      if (err instanceof ApiClientError && err.code === 'NOT_FOUND') {
         setCheckInError(
           'Check-in is not available yet (server endpoint not live). Your prep is kept — nothing was submitted.',
         );
@@ -326,10 +364,52 @@ export default function WorkerAttendanceScreen() {
     }
   }
 
+  async function handleSubmitCheckOut() {
+    if (!selectedBookingId || submittingCheckOut) return;
+    setCheckOutError(null);
+    setCheckOutResult(null);
+    setSubmittingCheckOut(true);
+    try {
+      const result = await withAuthRetry(() =>
+        http.request<CheckOutResult>(`/api/v1/bookings/${selectedBookingId}/check-out`, {
+          method: 'POST',
+        }),
+      );
+      // Only a server response may complete attendance (CP-75).
+      setCheckOutResult(result);
+      await loadBookings();
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      if (err instanceof ApiClientError && err.code === 'NOT_FOUND') {
+        setCheckOutError(
+          'Check-out is not available yet (server endpoint not live). Nothing was completed — your shift stays checked in.',
+        );
+        return;
+      }
+      setCheckOutError(describeCheckOutError(err));
+    } finally {
+      setSubmittingCheckOut(false);
+    }
+  }
+
   const selectedBooking = bookings.find((booking) => booking.id === selectedBookingId) ?? null;
   const qrError = form.formState.errors.qrToken?.message;
-  const busy = preparing || locating || capturingSelfie || uploadingSelfie || submittingCheckIn;
-  const isConfirmed = checkInResult?.status === 'CHECKED_IN';
+  const busy =
+    preparing ||
+    locating ||
+    capturingSelfie ||
+    uploadingSelfie ||
+    submittingCheckIn ||
+    submittingCheckOut;
+  const serverCheckedIn =
+    selectedBooking?.status === 'CHECKED_IN' ||
+    (checkInResult?.status === 'CHECKED_IN' && checkInResult.id === selectedBookingId);
+  const isCompleted =
+    checkOutResult?.status === 'COMPLETED' && checkOutResult.id === selectedBookingId;
+  const activeCheckInAt = checkInResult?.checkInAt ?? selectedBooking?.checkInAt ?? null;
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -340,7 +420,27 @@ export default function WorkerAttendanceScreen() {
           the store. Final check-in is confirmed by Rozora&apos;s server only.
         </Text>
 
-        {isConfirmed && checkInResult ? (
+        {isCompleted && checkOutResult ? (
+          <View
+            style={[mobileStyles.card, { gap: 8 }]}
+            accessibilityLabel="Check-out confirmed by server"
+          >
+            <Text style={[MOBILE_TYPOGRAPHY.cardTitle, { color: ROZORA_COLORS.success }]}>
+              Shift completed ✓
+            </Text>
+            <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+              Rozora confirmed your check-out. Reference: {checkOutResult.id}
+            </Text>
+            {checkOutResult.checkOutAt ? (
+              <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                Checked out at {formatShiftTime(checkOutResult.checkOutAt)}
+              </Text>
+            ) : null}
+            <Text style={MOBILE_TYPOGRAPHY.muted}>
+              Status: {checkOutResult.status}. Attendance is final on the server.
+            </Text>
+          </View>
+        ) : serverCheckedIn ? (
           <View
             style={[mobileStyles.card, { gap: 8 }]}
             accessibilityLabel="Check-in confirmed by server"
@@ -349,23 +449,27 @@ export default function WorkerAttendanceScreen() {
               Checked in ✓
             </Text>
             <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-              Rozora confirmed your check-in. Reference: {checkInResult.id}
+              Rozora confirmed your check-in
+              {checkInResult ? ` — reference: ${checkInResult.id}` : ''}.
             </Text>
-            {checkInResult.checkInAt ? (
+            {activeCheckInAt ? (
               <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                Checked in at {formatShiftTime(checkInResult.checkInAt)}
+                Checked in at {formatShiftTime(activeCheckInAt)}
               </Text>
             ) : null}
-            <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-              Server distance: {formatDistanceMeters(checkInResult.checkInDistanceM)}
-            </Text>
-            {checkInResult.checkInSelfieKey ? (
+            {checkInResult ? (
+              <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                Server distance: {formatDistanceMeters(checkInResult.checkInDistanceM)}
+              </Text>
+            ) : null}
+            {checkInResult?.checkInSelfieKey ? (
               <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
                 Selfie: {checkInResult.checkInSelfieKey}
               </Text>
             ) : null}
             <Text style={MOBILE_TYPOGRAPHY.muted}>
-              Status: {checkInResult.status}. Check-out opens at the end of your shift.
+              Status: CHECKED_IN. Use Check Out below when your shift ends — completion is only
+              final once Rozora&apos;s server confirms it.
             </Text>
           </View>
         ) : checkInResult ? (
@@ -422,14 +526,14 @@ export default function WorkerAttendanceScreen() {
 
         {!loadingBookings && bookings.length === 0 && (
           <Text style={mobileStyles.successText}>
-            No confirmed shifts to check in to. Claim a shift from Nearby shifts first.
+            No shifts to check in or out. Claim a shift from Nearby shifts first.
           </Text>
         )}
 
         <View style={{ gap: 12 }}>
           {bookings.length > 0 && (
             <View style={{ gap: 8 }}>
-              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Your confirmed shift</Text>
+              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Your shifts</Text>
               {bookings.map((booking) => {
                 const selected = booking.id === selectedBookingId;
                 return (
@@ -438,6 +542,13 @@ export default function WorkerAttendanceScreen() {
                     onPress={() => {
                       setSelectedBookingId(booking.id);
                       setPreparedKey(null);
+                      setSelfieUri(null);
+                      setSelfieUploadedKey(null);
+                      setSelfieError(null);
+                      setCheckInResult(null);
+                      setCheckInError(null);
+                      setCheckOutResult(null);
+                      setCheckOutError(null);
                     }}
                     accessibilityRole="button"
                     accessibilityLabel={`Select ${booking.shift?.title ?? 'shift'} for check-in`}
@@ -772,11 +883,18 @@ export default function WorkerAttendanceScreen() {
           <Pressable
             onPress={() => void handleSubmitCheckIn()}
             disabled={
-              submittingCheckIn || !selectedBooking || !coords || !selfieUploadedKey || isConfirmed
+              submittingCheckIn ||
+              !selectedBooking ||
+              !coords ||
+              !selfieUploadedKey ||
+              serverCheckedIn ||
+              isCompleted
             }
             accessibilityRole="button"
             accessibilityLabel={
-              isConfirmed ? 'Already checked in' : 'Submit check-in for Rozora server verification'
+              serverCheckedIn || isCompleted
+                ? 'Already checked in'
+                : 'Submit check-in for Rozora server verification'
             }
             accessibilityState={{
               disabled:
@@ -784,7 +902,8 @@ export default function WorkerAttendanceScreen() {
                 !selectedBooking ||
                 !coords ||
                 !selfieUploadedKey ||
-                isConfirmed,
+                serverCheckedIn ||
+                isCompleted,
             }}
             style={[
               mobileStyles.buttonBase,
@@ -793,31 +912,90 @@ export default function WorkerAttendanceScreen() {
                 !selectedBooking ||
                 !coords ||
                 !selfieUploadedKey ||
-                isConfirmed) && { opacity: 0.55 },
+                serverCheckedIn ||
+                isCompleted) && { opacity: 0.55 },
             ]}
           >
             <Text style={mobileStyles.buttonTextLight}>
               {submittingCheckIn
                 ? 'Submitting to Rozora...'
-                : isConfirmed
+                : serverCheckedIn || isCompleted
                   ? 'Checked In ✓'
                   : 'Check In'}
             </Text>
           </Pressable>
-          {!isConfirmed && (!selectedBooking || !coords || !selfieUploadedKey) && (
-            <Text style={MOBILE_TYPOGRAPHY.muted}>
-              {!selectedBooking
-                ? 'Pick a confirmed shift to enable check-in.'
-                : !coords
-                  ? 'Capture GPS to enable check-in.'
-                  : 'Take and use a selfie to enable check-in.'}
-            </Text>
-          )}
+          {!serverCheckedIn &&
+            !isCompleted &&
+            (!selectedBooking || !coords || !selfieUploadedKey) && (
+              <Text style={MOBILE_TYPOGRAPHY.muted}>
+                {!selectedBooking
+                  ? 'Pick a confirmed shift to enable check-in.'
+                  : !coords
+                    ? 'Capture GPS to enable check-in.'
+                    : 'Take and use a selfie to enable check-in.'}
+              </Text>
+            )}
 
-          <Text style={MOBILE_TYPOGRAPHY.muted}>
-            Check-out also opens later — attendance is only final once Rozora confirms it on the
-            server.
-          </Text>
+          <View style={{ gap: 8, marginTop: 8 }}>
+            <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Check Out</Text>
+            {isCompleted ? (
+              <Text
+                style={mobileStyles.successText}
+                accessibilityLabel="Shift completed"
+                accessibilityLiveRegion="polite"
+              >
+                Shift completed. Attendance is final on Rozora&apos;s server.
+              </Text>
+            ) : (
+              <>
+                <Pressable
+                  onPress={() => void handleSubmitCheckOut()}
+                  disabled={submittingCheckOut || !serverCheckedIn}
+                  accessibilityRole="button"
+                  accessibilityLabel={
+                    serverCheckedIn
+                      ? 'Submit check-out for Rozora server confirmation'
+                      : 'Check out unavailable until check-in is confirmed'
+                  }
+                  accessibilityState={{ disabled: submittingCheckOut || !serverCheckedIn }}
+                  style={[
+                    mobileStyles.buttonBase,
+                    mobileStyles.successButton,
+                    (submittingCheckOut || !serverCheckedIn) && { opacity: 0.55 },
+                  ]}
+                >
+                  <Text style={mobileStyles.buttonTextLight}>
+                    {submittingCheckOut
+                      ? 'Checking out...'
+                      : serverCheckedIn
+                        ? 'Check Out'
+                        : 'Check Out (Check In First)'}
+                  </Text>
+                </Pressable>
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  {serverCheckedIn
+                    ? 'Check-out is final only when Rozora&apos;s server returns COMPLETED. This screen never completes attendance locally.'
+                    : 'Check-out unlocks only after Rozora confirms your check-in for this shift. The server rejects check-out without a confirmed check-in (409).'}
+                </Text>
+              </>
+            )}
+            {checkOutError && (
+              <View style={{ gap: 6 }}>
+                <Text
+                  style={mobileStyles.errorText}
+                  accessibilityLabel={`Check-out error: ${checkOutError}`}
+                  accessibilityLiveRegion="polite"
+                >
+                  {checkOutError}
+                </Text>
+                <Text style={MOBILE_TYPOGRAPHY.muted}>
+                  Nothing was completed. Your checked-in shift is unchanged — tap Check Out to
+                  retry.
+                </Text>
+              </View>
+            )}
+          </View>
+
           {selectedBooking?.shift?.title ? (
             <Text style={MOBILE_TYPOGRAPHY.muted}>Selected: {selectedBooking.shift.title}</Text>
           ) : null}
