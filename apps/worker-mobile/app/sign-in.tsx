@@ -17,6 +17,7 @@ import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { indianPhoneSchema, otpCodeSchema } from '@rozora/validation';
 import { saveSessionTokens } from '../src/lib/auth';
+import { setOnboardingCompleted, setWelcomeSeen } from '../src/lib/onboarding';
 import {
   MOBILE_TOUCH_TARGET_DP,
   MOBILE_TYPOGRAPHY,
@@ -144,8 +145,10 @@ export default function WorkerSignInScreen() {
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
       });
+      await setWelcomeSeen(true);
+      await setOnboardingCompleted(true);
       http.setToken(res.accessToken);
-      router.replace('/');
+      router.replace('/(tabs)');
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'OTP_MAX_ATTEMPTS_EXCEEDED') {
@@ -315,6 +318,18 @@ export default function WorkerSignInScreen() {
               >
                 <Text style={mobileStyles.buttonTextDark}>
                   {isRegister ? 'Already have an account? Login' : 'New to Rozora? Create account'}
+                </Text>
+              </Pressable>
+              <Pressable
+                onPress={() => router.replace('/')}
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel="Back to Rozora Worker landing page"
+                accessibilityState={{ disabled: busy }}
+                style={[mobileStyles.buttonBase, { minHeight: MOBILE_TOUCH_TARGET_DP }]}
+              >
+                <Text style={{ fontSize: 14, fontWeight: '600', color: ROZORA_COLORS.primary }}>
+                  ‹ Back to Rozora Worker overview
                 </Text>
               </Pressable>
             </View>

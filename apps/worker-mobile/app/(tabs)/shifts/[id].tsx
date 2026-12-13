@@ -105,7 +105,7 @@ export default function ShiftDetailScreen() {
             This shift couldn&apos;t be loaded. Go back and open it from Nearby shifts again.
           </Text>
           <Pressable
-            onPress={() => router.replace('/')}
+            onPress={() => router.replace('/(tabs)')}
             accessibilityRole="button"
             accessibilityLabel="Back to nearby shifts"
             style={[mobileStyles.buttonBase, mobileStyles.primaryButton]}

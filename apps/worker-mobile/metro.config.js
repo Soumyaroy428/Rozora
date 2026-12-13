@@ -22,4 +22,16 @@ config.resolver.nodeModulesPaths = [
 ];
 config.resolver.unstable_enableSymlinks = true;
 
+// Prevent monorepo web dependencies (e.g. react@19.3.1) from being pulled into
+// worker-mobile alongside react@19.0.0, which triggers invalid-hook-call errors.
+const appOrigin = path.join(projectRoot, 'package.json');
+const defaultResolveRequest = config.resolver.resolveRequest;
+config.resolver.resolveRequest = (context, moduleName, platform) => {
+  const resolve = defaultResolveRequest ?? context.resolveRequest;
+  if (moduleName === 'react' || moduleName.startsWith('react/')) {
+    return resolve({ ...context, originModulePath: appOrigin }, moduleName, platform);
+  }
+  return resolve(context, moduleName, platform);
+};
+
 module.exports = config;
