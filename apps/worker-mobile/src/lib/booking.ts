@@ -1,5 +1,6 @@
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { getAccessToken, refreshSession } from './auth';
+import { getConnectivityState, OFFLINE_MUTATION_MESSAGE } from './connectivity';
 
 /**
  * Shared shift-claim helper (CP-67).
@@ -49,6 +50,10 @@ function generateClaimKey(shiftId: string): string {
 }
 
 export async function claimShift(http: HttpClient, shiftId: string): Promise<ClaimResult> {
+  const connectivity = await getConnectivityState();
+  if (connectivity.kind === 'offline') {
+    throw new Error(OFFLINE_MUTATION_MESSAGE);
+  }
   const idempotencyKey = generateClaimKey(shiftId);
   const headers = { 'Idempotency-Key': idempotencyKey };
 

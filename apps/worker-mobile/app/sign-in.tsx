@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -72,6 +72,9 @@ function formatCountdown(totalSeconds: number): string {
 
 export default function WorkerSignInScreen() {
   const router = useRouter();
+  const params = useLocalSearchParams<{ mode?: string | string[] }>();
+  const modeParam = Array.isArray(params.mode) ? params.mode[0] : params.mode;
+  const isRegister = modeParam === 'register';
   const [phase, setPhase] = useState<'phone' | 'otp'>('phone');
   const [sentPhone, setSentPhone] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
@@ -206,11 +209,17 @@ export default function WorkerSignInScreen() {
           keyboardShouldPersistTaps="handled"
         >
           <Text style={MOBILE_TYPOGRAPHY.heading}>
-            {phase === 'phone' ? 'Sign in with your phone' : 'Enter the 6-digit code'}
+            {phase === 'phone'
+              ? isRegister
+                ? 'Create your worker account'
+                : 'Sign in with your phone'
+              : 'Enter the 6-digit code'}
           </Text>
           <Text style={[MOBILE_TYPOGRAPHY.muted, { lineHeight: 21 }]}>
             {phase === 'phone'
-              ? "We'll send a one-time code to verify your number. New workers are registered automatically after verification."
+              ? isRegister
+                ? "Enter your mobile number to register. We'll send a one-time code — your worker account is created automatically after verification."
+                : "We'll send a one-time code to verify your number. New workers are registered automatically after verification."
               : `Code sent to ${sentPhone}. It expires in 5 minutes.`}
           </Text>
 
@@ -283,6 +292,31 @@ export default function WorkerSignInScreen() {
               <Text style={MOBILE_TYPOGRAPHY.muted}>
                 Codes expire after 5 minutes. You can request up to 3 codes per 10 minutes.
               </Text>
+              <Pressable
+                onPress={() =>
+                  router.replace({
+                    pathname: '/sign-in',
+                    params: { mode: isRegister ? 'login' : 'register' },
+                  })
+                }
+                disabled={busy}
+                accessibilityRole="button"
+                accessibilityLabel={
+                  isRegister
+                    ? 'Already have an account? Switch to login'
+                    : 'New to Rozora? Switch to registration'
+                }
+                accessibilityState={{ disabled: busy }}
+                style={[
+                  mobileStyles.buttonBase,
+                  { minHeight: MOBILE_TOUCH_TARGET_DP },
+                  busy && { opacity: 0.55 },
+                ]}
+              >
+                <Text style={mobileStyles.buttonTextDark}>
+                  {isRegister ? 'Already have an account? Login' : 'New to Rozora? Create account'}
+                </Text>
+              </Pressable>
             </View>
           )}
 

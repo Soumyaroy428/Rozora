@@ -12,6 +12,7 @@
   },
   "dependencies": {
     "@hookform/resolvers": "^5.0.1",
+    "@react-native-community/netinfo": "11.4.1",
     "@rozora/api-client": "workspace:*",
     "@rozora/constants": "workspace:*",
     "@rozora/shared-types": "workspace:*",

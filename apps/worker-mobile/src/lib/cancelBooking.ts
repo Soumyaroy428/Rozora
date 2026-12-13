@@ -1,5 +1,6 @@
 import { ApiClientError, HttpClient } from '@rozora/api-client';
 import { getAccessToken, refreshSession } from './auth';
+import { getConnectivityState, OFFLINE_MUTATION_MESSAGE } from './connectivity';
 
 /**
  * Shared booking-cancel helper (CP-69).
@@ -35,6 +36,10 @@ export async function cancelBooking(
   http: HttpClient,
   bookingId: string,
 ): Promise<CancelBookingResult> {
+  const connectivity = await getConnectivityState();
+  if (connectivity.kind === 'offline') {
+    throw new Error(OFFLINE_MUTATION_MESSAGE);
+  }
   const token = await getAccessToken();
   if (token) http.setToken(token);
 
