@@ -1,9 +1,17 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { CameraView, useCameraPermissions } from 'expo-camera';
+import { CameraView, useCameraPermissions, type CameraPictureOptions } from 'expo-camera';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
-import { ActivityIndicator, Pressable, ScrollView, Text, TextInput, View } from 'react-native';
+import {
+  ActivityIndicator,
+  Image,
+  Pressable,
+  ScrollView,
+  Text,
+  TextInput,
+  View,
+} from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
@@ -75,12 +83,19 @@ export default function WorkerAttendanceScreen() {
   const [loadingBookings, setLoadingBookings] = useState(true);
   const [coords, setCoords] = useState<{ lat: number; lng: number } | null>(null);
   const [locating, setLocating] = useState(false);
-  const [preparing, setPreparing] = useState(false);
+  const [preparing] = useState(false);
   const [preparedKey, setPreparedKey] = useState<string | null>(null);
   const [error, setError] = useState<string | null>(null);
   const [gpsError, setGpsError] = useState<string | null>(null);
   const [permission, requestPermission] = useCameraPermissions();
   const [scannerOpen, setScannerOpen] = useState(false);
+  const [selfieOpen, setSelfieOpen] = useState(false);
+  const [selfieUri, setSelfieUri] = useState<string | null>(null);
+  const [selfieError, setSelfieError] = useState<string | null>(null);
+  const [capturingSelfie, setCapturingSelfie] = useState(false);
+  const [uploadingSelfie, setUploadingSelfie] = useState(false);
+  const [selfieUploadedKey, setSelfieUploadedKey] = useState<string | null>(null);
+  const cameraRef = useRef<CameraView>(null);
   const [scanError, setScanError] = useState<string | null>(null);
   const scanHandledRef = useRef(false);
 
@@ -174,34 +189,70 @@ export default function WorkerAttendanceScreen() {
     }
   }
 
-  async function handlePrepareCheckIn(_values: CheckInFormValues) {
-    if (!selectedBookingId || !coords || preparing) return;
-    setError(null);
-    setPreparedKey(null);
-    setPreparing(true);
+  async function handleTakeSelfie() {
+    if (capturingSelfie || !selfieOpen) return;
+    setSelfieError(null);
+    setCapturingSelfie(true);
+    try {
+      const options: CameraPictureOptions = { quality: 0.7, base64: false };
+      const photo = await cameraRef.current?.takePictureAsync(options);
+      if (!photo?.uri) {
+        setSelfieError('Could not capture a photo. Please try again.');
+        return;
+      }
+      setSelfieUri(photo.uri);
+      setPreparedKey(null);
+      setSelfieUploadedKey(null);
+    } catch {
+      setSelfieError('Could not capture a photo. Please try again.');
+    } finally {
+      setCapturingSelfie(false);
+    }
+  }
+
+  async function handleUploadSelfie() {
+    if (!selectedBookingId || !selfieUri || uploadingSelfie) return;
+    setSelfieError(null);
+    setUploadingSelfie(true);
     try {
       const selfieRes = await withAuthRetry(() =>
-        http.request<{ objectKey: string }>('/api/v1/attendance/selfie-upload-url', {
+        http.request<{ objectKey: string; url: string }>('/api/v1/attendance/selfie-upload-url', {
           method: 'POST',
           body: JSON.stringify({ bookingId: selectedBookingId, contentType: 'image/jpeg' }),
         }),
       );
+      const blobResponse = await fetch(selfieUri);
+      const blob = await blobResponse.blob();
+      const uploadRes = await fetch(selfieRes.url, {
+        method: 'PUT',
+        headers: { 'Content-Type': 'image/jpeg' },
+        body: blob,
+      });
+      if (!uploadRes.ok) {
+        throw new Error(
+          `Selfie upload failed (${uploadRes.status}). Your photo is kept on this screen — tap Upload again to retry.`,
+        );
+      }
+      setSelfieUploadedKey(selfieRes.objectKey);
       setPreparedKey(selfieRes.objectKey);
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
         await handleSessionExpired();
         return;
       }
-      setError(err instanceof Error ? err.message : 'Could not prepare check-in. Please retry.');
+      setSelfieError(
+        err instanceof Error
+          ? err.message
+          : 'Selfie upload failed. Your photo is kept on this screen — tap Upload again to retry.',
+      );
     } finally {
-      setPreparing(false);
+      setUploadingSelfie(false);
     }
   }
 
   const selectedBooking = bookings.find((booking) => booking.id === selectedBookingId) ?? null;
   const qrError = form.formState.errors.qrToken?.message;
-  const busy = preparing || locating;
-  const canPrepare = Boolean(selectedBooking && coords) && !busy;
+  const busy = preparing || locating || capturingSelfie || uploadingSelfie;
 
   return (
     <View style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}>
@@ -419,38 +470,173 @@ export default function WorkerAttendanceScreen() {
             </Text>
           )}
 
-          {preparedKey && (
+          <Text style={MOBILE_TYPOGRAPHY.muted}>
+            Take a quick selfie so Rozora can match you to this shift at check-in. The photo goes to
+            your signed private upload only — it is kept in a temporary file on this device until
+            upload, and cleared when you retake or change shift.
+          </Text>
+          <Pressable
+            onPress={async () => {
+              setSelfieError(null);
+              if (!permission?.granted) {
+                const result = await requestPermission();
+                if (!result.granted) {
+                  setSelfieError(
+                    result.canAskAgain
+                      ? 'Camera permission is required to take your check-in selfie.'
+                      : 'Camera permission is off. Enable it for Rozora Worker in Settings, then try again.',
+                  );
+                  return;
+                }
+              }
+              setSelfieOpen(true);
+            }}
+            disabled={busy || selfieOpen}
+            accessibilityRole="button"
+            accessibilityLabel="Take check-in selfie"
+            accessibilityState={{ disabled: busy || selfieOpen }}
+            style={[
+              mobileStyles.buttonBase,
+              mobileStyles.secondaryButton,
+              (busy || selfieOpen) && { opacity: 0.55 },
+            ]}
+          >
+            <Text style={mobileStyles.buttonTextDark}>
+              {selfieUri ? 'Retake Selfie' : 'Take Selfie'}
+            </Text>
+          </Pressable>
+
+          {selfieOpen && permission?.granted && (
+            <View style={{ gap: 10 }}>
+              {!selfieUri ? (
+                <>
+                  <CameraView
+                    ref={cameraRef}
+                    style={{ height: 300, borderRadius: 16, overflow: 'hidden' }}
+                    facing="front"
+                  />
+                  <Pressable
+                    onPress={() => void handleTakeSelfie()}
+                    disabled={capturingSelfie}
+                    accessibilityRole="button"
+                    accessibilityLabel="Capture selfie photo"
+                    accessibilityState={{ disabled: capturingSelfie }}
+                    style={[
+                      mobileStyles.buttonBase,
+                      mobileStyles.primaryButton,
+                      capturingSelfie && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Text style={mobileStyles.buttonTextLight}>
+                      {capturingSelfie ? 'Capturing...' : 'Take Photo'}
+                    </Text>
+                  </Pressable>
+                </>
+              ) : (
+                <>
+                  <Image
+                    source={{ uri: selfieUri }}
+                    style={{ height: 300, borderRadius: 16 }}
+                    resizeMode="cover"
+                    accessibilityLabel="Your captured check-in selfie preview"
+                  />
+                  <View style={{ flexDirection: 'row', gap: 10 }}>
+                    <Pressable
+                      onPress={() => {
+                        setSelfieUri(null);
+                        setSelfieUploadedKey(null);
+                        setPreparedKey(null);
+                      }}
+                      disabled={uploadingSelfie}
+                      accessibilityRole="button"
+                      accessibilityLabel="Retake selfie photo"
+                      accessibilityState={{ disabled: uploadingSelfie }}
+                      style={[
+                        mobileStyles.buttonBase,
+                        mobileStyles.secondaryButton,
+                        { flex: 1 },
+                        uploadingSelfie && { opacity: 0.55 },
+                      ]}
+                    >
+                      <Text style={mobileStyles.buttonTextDark}>Retake</Text>
+                    </Pressable>
+                    <Pressable
+                      onPress={() => void handleUploadSelfie()}
+                      disabled={uploadingSelfie || !selectedBooking}
+                      accessibilityRole="button"
+                      accessibilityLabel="Use this selfie for check-in"
+                      accessibilityState={{ disabled: uploadingSelfie || !selectedBooking }}
+                      style={[
+                        mobileStyles.buttonBase,
+                        mobileStyles.successButton,
+                        { flex: 1 },
+                        (uploadingSelfie || !selectedBooking) && { opacity: 0.55 },
+                      ]}
+                    >
+                      <Text style={mobileStyles.buttonTextLight}>
+                        {uploadingSelfie ? 'Uploading...' : 'Use This Photo'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                </>
+              )}
+              <Pressable
+                onPress={() => setSelfieOpen(false)}
+                disabled={capturingSelfie || uploadingSelfie}
+                accessibilityRole="button"
+                accessibilityLabel="Close selfie camera"
+                accessibilityState={{ disabled: capturingSelfie || uploadingSelfie }}
+                style={[
+                  mobileStyles.buttonBase,
+                  mobileStyles.secondaryButton,
+                  (capturingSelfie || uploadingSelfie) && { opacity: 0.55 },
+                ]}
+              >
+                <Text style={mobileStyles.buttonTextDark}>Close Camera</Text>
+              </Pressable>
+            </View>
+          )}
+
+          {selfieError && (
+            <Text
+              style={mobileStyles.errorText}
+              accessibilityLabel={selfieError}
+              accessibilityLiveRegion="polite"
+            >
+              {selfieError}
+            </Text>
+          )}
+
+          {selfieUploadedKey && (
+            <View style={{ gap: 6 }}>
+              <Text
+                style={mobileStyles.successText}
+                accessibilityLabel="Selfie uploaded"
+                accessibilityLiveRegion="polite"
+              >
+                Selfie uploaded for this booking. It will attach to your check-in once the server
+                endpoint is live.
+              </Text>
+              <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                Reference: {selfieUploadedKey}
+              </Text>
+            </View>
+          )}
+
+          {preparedKey && !selfieUploadedKey && (
             <View style={{ gap: 6 }}>
               <Text
                 style={mobileStyles.successText}
                 accessibilityLabel="Selfie upload prepared"
                 accessibilityLiveRegion="polite"
               >
-                Selfie upload prepared (reference saved on your booking draft). Camera capture opens
-                in the next step.
+                Selfie upload prepared (reference saved on your booking draft).
               </Text>
               <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
                 Reference: {preparedKey}
               </Text>
             </View>
           )}
-
-          <Pressable
-            onPress={form.handleSubmit(handlePrepareCheckIn)}
-            disabled={!canPrepare}
-            accessibilityRole="button"
-            accessibilityLabel="Prepare check-in selfie upload"
-            accessibilityState={{ disabled: !canPrepare }}
-            style={[
-              mobileStyles.buttonBase,
-              mobileStyles.primaryButton,
-              !canPrepare && { opacity: 0.55 },
-            ]}
-          >
-            <Text style={mobileStyles.buttonTextLight}>
-              {preparing ? 'Preparing...' : 'Prepare Check-In'}
-            </Text>
-          </Pressable>
 
           <Pressable
             disabled
