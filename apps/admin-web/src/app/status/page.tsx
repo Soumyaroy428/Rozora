@@ -1,0 +1,123 @@
+import type { Metadata } from 'next';
+import Link from 'next/link';
+import { Badge, Card } from '../../components/ui/primitives';
+import { ADMIN_API_BASE, ADMIN_API_BASE_SOURCE, ADMIN_API_BASE_VALID } from '../../lib/env';
+
+export const metadata: Metadata = {
+  title: 'System status · Rozora Admin Console',
+};
+
+const ADMIN_ROUTES = [
+  {
+    href: '/',
+    label: 'KYC review queue',
+    description: 'Existing operations screen for pending worker and employer KYC.',
+  },
+  {
+    href: '/disputes',
+    label: 'Dispute resolution',
+    description: 'Existing screen for resolving attendance disputes.',
+  },
+  {
+    href: '/sign-in',
+    label: 'Admin sign-in',
+    description: 'OTP sign-in with server-confirmed ADMIN role and session refresh (CP-83).',
+  },
+  {
+    href: '/permissions',
+    label: 'Access matrix',
+    description:
+      'Per-action permission registry and role matrix with backend enforcement state (CP-84).',
+  },
+];
+
+export default function AdminStatusPage() {
+  return (
+    <main className="mx-auto max-w-5xl px-6 py-10">
+      <header className="mb-8 flex flex-wrap items-center gap-3 border-b border-slate-200 pb-4">
+        <h1 className="text-2xl font-extrabold text-slate-900">System Status</h1>
+        <Badge tone="warning">Bootstrap · CP-82</Badge>
+      </header>
+
+      <p className="mb-8 max-w-3xl text-sm text-slate-600">
+        Bootstrap diagnostics for the existing Rozora Admin Console. This page verifies the Next.js
+        app router, public environment configuration and available routes. It intentionally shows no
+        protected data. Admin OTP sign-in, server-role verification and session refresh are
+        implemented in CP-83; the per-action permission registry, role matrix and 403 handling are
+        implemented in CP-84.
+      </p>
+
+      <div className="grid gap-4 md:grid-cols-2">
+        <Card>
+          <h2 className="text-sm font-bold text-slate-900">Application</h2>
+          <dl className="mt-3 grid gap-2 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Framework</dt>
+              <dd className="font-semibold text-slate-900">Next.js App Router</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Dev / start port</dt>
+              <dd className="font-semibold text-slate-900">3001</dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Node environment</dt>
+              <dd className="font-semibold text-slate-900">{process.env.NODE_ENV ?? 'unknown'}</dd>
+            </div>
+          </dl>
+        </Card>
+
+        <Card>
+          <h2 className="text-sm font-bold text-slate-900">API environment</h2>
+          <dl className="mt-3 grid gap-2 text-sm">
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">NEXT_PUBLIC_API_URL</dt>
+              <dd className="max-w-[16rem] break-all text-right font-mono text-xs font-semibold text-slate-900">
+                {ADMIN_API_BASE}
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">Source</dt>
+              <dd>
+                <Badge tone={ADMIN_API_BASE_SOURCE === 'environment' ? 'success' : 'neutral'}>
+                  {ADMIN_API_BASE_SOURCE === 'environment'
+                    ? 'Environment'
+                    : 'Local default (localhost:4000)'}
+                </Badge>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4">
+              <dt className="text-slate-500">URL format</dt>
+              <dd>
+                <Badge tone={ADMIN_API_BASE_VALID ? 'success' : 'danger'}>
+                  {ADMIN_API_BASE_VALID ? 'Valid http(s) URL' : 'Invalid — check configuration'}
+                </Badge>
+              </dd>
+            </div>
+          </dl>
+          <p className="mt-3 text-xs text-slate-500">
+            Configure this variable in Vercel project settings and locally via{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5">.env.local</code>. Only public values
+            belong in <code className="rounded bg-slate-100 px-1 py-0.5">NEXT_PUBLIC_*</code>.
+          </p>
+        </Card>
+      </div>
+
+      <section className="mt-8">
+        <h2 className="mb-3 text-sm font-bold text-slate-900">Verified routes</h2>
+        <div className="grid gap-3 md:grid-cols-2">
+          {ADMIN_ROUTES.map((route) => (
+            <Link
+              key={route.href}
+              href={route.href}
+              className="rounded-xl border border-slate-200 bg-white p-5 transition-colors hover:border-teal-600 focus:outline-none focus:ring-2 focus:ring-teal-700"
+            >
+              <div className="font-semibold text-teal-800">{route.label}</div>
+              <div className="mt-1 text-xs text-slate-600">{route.description}</div>
+              <div className="mt-2 font-mono text-xs text-slate-400">{route.href}</div>
+            </Link>
+          ))}
+        </div>
+      </section>
+    </main>
+  );
+}

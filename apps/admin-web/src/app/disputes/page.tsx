@@ -1,14 +1,26 @@
 'use client';
 
 import { useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
+import { useAdminPermission } from '../../components/admin-permission';
 import { Button, TextField } from '../../components/ui/form-controls';
-import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
+import {
+  Badge,
+  Card,
+  EmptyState,
+  ErrorBanner,
+  SuccessBanner,
+} from '../../components/ui/primitives';
+import { adminRequest } from '../../lib/admin-api';
+import { describeAdminError } from '../../lib/admin-errors';
+import { getPermissionDefinition, isPermissionAvailable } from '../../lib/permissions';
 
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+const RESOLVE_PERMISSION = 'disputes.resolve.write' as const;
 
 export default function AdminDisputesPage() {
+  const available = isPermissionAvailable(RESOLVE_PERMISSION);
+  const canResolve = useAdminPermission(RESOLVE_PERMISSION);
+  const definition = getPermissionDefinition(RESOLVE_PERMISSION);
+
   const [disputeId, setDisputeId] = useState('');
   const [penaltyPoints, setPenaltyPoints] = useState('0.2');
   const [loading, setLoading] = useState(false);
@@ -25,7 +37,7 @@ export default function AdminDisputesPage() {
     setLoading(true);
     try {
       const penaltyNum = Number(penaltyPoints);
-      await http.request(`/api/v1/admin/disputes/${disputeId.trim()}/resolve`, {
+      await adminRequest(`/api/v1/admin/disputes/${disputeId.trim()}/resolve`, {
         method: 'POST',
         body: JSON.stringify({
           resolution,
@@ -37,7 +49,9 @@ export default function AdminDisputesPage() {
       setResultMsg(`Dispute ${disputeId.trim()} marked as ${resolution}.`);
       setDisputeId('');
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to resolve dispute');
+      const info = describeAdminError(err, 'Failed to resolve dispute');
+      if (info.kind === 'session') return; // The auth provider redirects to sign-in.
+      setError(info.message);
     } finally {
       setLoading(false);
     }
@@ -63,33 +77,63 @@ export default function AdminDisputesPage() {
         </div>
       )}
 
-      <Card>
-        <div className="grid gap-4">
-          <TextField
-            id="dispute-id"
-            label="Dispute UUID"
-            value={disputeId}
-            onChange={(e) => setDisputeId(e.target.value)}
-            placeholder="00000000-0000-4000-8000-000000000000"
-          />
-          <TextField
-            id="penalty-points"
-            label="Reliability Penalty (0 - 5)"
-            type="number"
-            step="0.1"
-            value={penaltyPoints}
-            onChange={(e) => setPenaltyPoints(e.target.value)}
-          />
-          <div className="flex gap-3">
-            <Button onClick={() => handleResolve('RESOLVED')} disabled={loading}>
-              Resolve (Apply Penalty)
-            </Button>
-            <Button variant="danger" onClick={() => handleResolve('REJECTED')} disabled={loading}>
-              Reject Dispute
-            </Button>
+      {!available ? (
+        <Card>
+          <h2 className="text-sm font-bold text-slate-900">
+            Resolution actions are hidden until the backend route exists
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            The permission registry marks this action as awaiting a backend route (
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+              {definition.method} {definition.path}
+            </code>
+            ), so the form is not rendered and no request is sent. Nothing is fabricated or marked
+            locally.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">{definition.verifiedIn}</p>
+        </Card>
+      ) : !canResolve ? (
+        <EmptyState
+          title="Permission required"
+          description="A server-confirmed ADMIN session is required to resolve disputes."
+        />
+      ) : (
+        <Card>
+          <div className="grid gap-4">
+            <p className="text-xs text-slate-500">
+              Resolving applies the server-side decision; a <code>403 FORBIDDEN</code> response is
+              reported as a permission denial and never retried as a session expiry.
+            </p>
+            <TextField
+              id="dispute-id"
+              label="Dispute UUID"
+              value={disputeId}
+              onChange={(e) => setDisputeId(e.target.value)}
+              placeholder="00000000-0000-4000-8000-000000000000"
+            />
+            <TextField
+              id="penalty-points"
+              label="Reliability Penalty (0 - 5)"
+              type="number"
+              step="0.1"
+              value={penaltyPoints}
+              onChange={(e) => setPenaltyPoints(e.target.value)}
+            />
+            <div className="flex gap-3">
+              <Button onClick={() => void handleResolve('RESOLVED')} disabled={loading}>
+                Resolve (Apply Penalty)
+              </Button>
+              <Button
+                variant="danger"
+                onClick={() => void handleResolve('REJECTED')}
+                disabled={loading}
+              >
+                Reject Dispute
+              </Button>
+            </div>
           </div>
-        </div>
-      </Card>
+        </Card>
+      )}
     </main>
   );
 }

@@ -1,0 +1,87 @@
+# Rozora Admin Console (`@rozora/app-admin-web`)
+
+Phase 4 admin operations app. The Next.js application already existed in the monorepo —
+this package extends it in place. **Do not create a second admin app.**
+
+## Bootstrap (CP-82)
+
+- Next.js 16 App Router + React 19 + Tailwind CSS v4
+- TypeScript strict mode (`pnpm --filter @rozora/app-admin-web typecheck`)
+- Public API config through `NEXT_PUBLIC_API_URL` (see `.env.example`)
+- `/status` page reports app/environment diagnostics without any protected data
+
+## Commands
+
+Run from the repository root:
+
+```bash
+pnpm --filter @rozora/app-admin-web dev        # http://localhost:3001
+pnpm --filter @rozora/app-admin-web typecheck
+pnpm --filter @rozora/app-admin-web build      # builds shared packages first
+pnpm --filter @rozora/app-admin-web start      # serve the production build
+```
+
+## Environment
+
+| Variable              | Required | Default                 | Purpose                |
+| --------------------- | -------- | ----------------------- | ---------------------- |
+| `NEXT_PUBLIC_API_URL` | No       | `http://localhost:4000` | Public Rozora API base |
+
+Use `.env.local` for local overrides. In Vercel, set `NEXT_PUBLIC_API_URL` in the
+`admin-web` project. Only `NEXT_PUBLIC_*` values are exposed to the browser — never
+put secrets in them.
+
+## Admin authentication (CP-83)
+
+- OTP sign-in at `/sign-in` uses the verified `POST /api/v1/auth/otp/send` and
+  `POST /api/v1/auth/otp/verify` routes.
+- After OTP verification the console calls `GET /api/v1/me` and requires the
+  **server-confirmed `ADMIN` role**, then proves authorization against the
+  ADMIN-only `GET /api/v1/admin/ping` endpoint.
+- Non-admin accounts are denied and their refresh token is revoked; no admin
+  session is stored.
+- Access tokens refresh once on `401` via `POST /api/v1/auth/refresh`. If refresh
+  fails, the local session is cleared and the user is sent to
+  `/sign-in?reason=expired`.
+- Sign-out calls `POST /api/v1/auth/logout` (best effort) and always clears the
+  local session.
+- The session is stored in `localStorage` under `rozora_admin_session`, matching
+  the existing employer-web pattern. Moving tokens to httpOnly cookies requires
+  backend support (security review, CP-115).
+
+**Admin provisioning:** the public OTP schema rejects the `ADMIN` role and admin
+self-registration is not supported. Rozora provisions admin users directly (the
+dev seed creates `+919000000000`). Existing ADMIN users keep their DB role after
+OTP verification; every registered `/api/v1/admin/*` route is guarded by
+`requireRole('ADMIN')`.
+
+## Permissions and route protection (CP-84)
+
+- `src/lib/permissions.ts` is the single registry mapping every screen/action to
+  its endpoint, required role and **verified** backend state.
+- The backend role model is exactly the Prisma `UserRole` enum
+  (`WORKER | EMPLOYER | ADMIN`). There are no admin sub-roles or permission
+  tables; every registered `/api/v1/admin/*` route uses `requireRole('ADMIN')`.
+- `/permissions` renders the role matrix from that registry: only `ADMIN` is
+  granted; `WORKER`/`EMPLOYER` are denied and receive `403 FORBIDDEN` from the
+  API (`rbac.test.ts`).
+- `401 UNAUTHORIZED` is a session expiry (refresh once, then sign-in).
+  `403 FORBIDDEN` is a permission denial — it never triggers re-login and never
+  changes local data (`src/lib/admin-errors.ts`).
+- Actions whose backend route is not registered stay **hidden** and report
+  "awaiting backend route"; nothing is faked locally.
+- Current verified state: only `GET /api/v1/admin/ping` is enforced. Pending
+  KYC (`GET /admin/kyc/pending`), KYC review
+  (`POST /admin/kyc/:userId/review`) and dispute resolution
+  (`POST /admin/disputes/:disputeId/resolve`) are not registered in the API yet.
+  When they ship, flip their `endpointState` to `enforced` in the registry.
+
+## Existing routes
+
+| Route          | Purpose                                           |
+| -------------- | ------------------------------------------------- |
+| `/`            | KYC review queue (actions hidden until API ships) |
+| `/disputes`    | Dispute resolution (form hidden until API ships)  |
+| `/sign-in`     | Admin OTP sign-in (CP-83)                         |
+| `/permissions` | Permission registry and role matrix (CP-84)       |
+| `/status`      | Bootstrap/environment diagnostics (CP-82)         |

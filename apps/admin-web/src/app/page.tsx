@@ -1,9 +1,9 @@
 'use client';
 
-import { useState } from 'react';
-import { HttpClient } from '@rozora/api-client';
-import { phoneSchema } from '@rozora/validation';
-import { Button, TextField } from '../components/ui/form-controls';
+import { useCallback, useEffect, useState } from 'react';
+import { useAdminAuth } from '../components/admin-auth-provider';
+import { useAdminPermission } from '../components/admin-permission';
+import { Button } from '../components/ui/form-controls';
 import {
   Badge,
   Card,
@@ -12,9 +12,9 @@ import {
   SkeletonCard,
   SuccessBanner,
 } from '../components/ui/primitives';
-
-const API_BASE = process.env.NEXT_PUBLIC_API_URL ?? 'http://localhost:4000';
-const http = new HttpClient(API_BASE);
+import { adminRequest } from '../lib/admin-api';
+import { describeAdminError } from '../lib/admin-errors';
+import { getPermissionDefinition, isPermissionAvailable } from '../lib/permissions';
 
 interface PendingKycItem {
   userId: string;
@@ -22,83 +22,67 @@ interface PendingKycItem {
   kycStatus: string;
 }
 
+const QUEUE_PERMISSION = 'kyc.pending.read' as const;
+const REVIEW_PERMISSION = 'kyc.review.write' as const;
+
 export default function AdminConsolePage() {
-  const [phone, setPhone] = useState('+91');
-  const [otp, setOtp] = useState('');
-  const [step, setStep] = useState<'phone' | 'otp' | 'authed'>('phone');
+  const { user } = useAdminAuth();
+  const canReview = useAdminPermission(REVIEW_PERMISSION);
+  const queueAvailable = isPermissionAvailable(QUEUE_PERMISSION);
+
   const [queue, setQueue] = useState<PendingKycItem[]>([]);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState<string | null>(null);
+  const [unavailable, setUnavailable] = useState(!queueAvailable);
   const [statusMsg, setStatusMsg] = useState<string | null>(null);
 
-  async function handleRequestOtp(e: React.FormEvent) {
-    e.preventDefault();
+  const loadPendingKyc = useCallback(async () => {
+    if (!queueAvailable) return;
     setError(null);
-    const parsed = phoneSchema.safeParse(phone.trim());
-    if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Invalid phone number');
-      return;
-    }
+    setStatusMsg(null);
+    setUnavailable(false);
     setLoading(true);
     try {
-      await http.request('/api/v1/auth/otp/request', {
-        method: 'POST',
-        body: JSON.stringify({ phone: parsed.data }),
-      });
-      setStep('otp');
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to send OTP');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function handleVerifyOtp(e: React.FormEvent) {
-    e.preventDefault();
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await http.request<{ accessToken: string }>('/api/v1/auth/otp/verify', {
-        method: 'POST',
-        body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
-      });
-      http.setToken(res.accessToken);
-      setStep('authed');
-      await loadPendingKyc();
-    } catch (err) {
-      setError(err instanceof Error ? err.message : 'Invalid OTP');
-    } finally {
-      setLoading(false);
-    }
-  }
-
-  async function loadPendingKyc() {
-    setError(null);
-    setLoading(true);
-    try {
-      const res = await http.request<{ items: PendingKycItem[] }>('/api/v1/admin/kyc/pending');
+      const res = await adminRequest<{ items: PendingKycItem[] }>('/api/v1/admin/kyc/pending');
       setQueue(res.items);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to load pending KYC');
+      const info = describeAdminError(err, 'Failed to load pending KYC');
+      if (info.kind === 'session') return; // The auth provider redirects to sign-in.
+      if (info.kind === 'unavailable') {
+        setUnavailable(true);
+        setQueue([]);
+        return;
+      }
+      setError(info.message);
     } finally {
       setLoading(false);
     }
-  }
+  }, [queueAvailable]);
+
+  useEffect(() => {
+    void loadPendingKyc();
+  }, [loadPendingKyc]);
 
   async function handleReview(userId: string, decision: 'VERIFIED' | 'REJECTED') {
+    if (!canReview) return;
     setError(null);
     setStatusMsg(null);
     try {
-      await http.request(`/api/v1/admin/kyc/${userId}/review`, {
+      await adminRequest(`/api/v1/admin/kyc/${userId}/review`, {
         method: 'POST',
         body: JSON.stringify({ decision }),
       });
       setQueue((prev) => prev.filter((item) => item.userId !== userId));
       setStatusMsg(`User ${userId} marked as ${decision}.`);
     } catch (err) {
-      setError(err instanceof Error ? err.message : 'Failed to review KYC');
+      const info = describeAdminError(err, 'Failed to review KYC');
+      if (info.kind === 'session') return;
+      setError(info.message);
     }
   }
+
+  const queueDefinition = getPermissionDefinition(QUEUE_PERMISSION);
+  const reviewDefinition = getPermissionDefinition(REVIEW_PERMISSION);
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
@@ -107,11 +91,21 @@ export default function AdminConsolePage() {
           <h1 className="text-2xl font-extrabold text-slate-900">KYC Review Queue</h1>
           <Badge tone="warning">Operations Console</Badge>
         </div>
-        {step === 'authed' && (
-          <Button variant="secondary" onClick={loadPendingKyc} disabled={loading}>
-            {loading ? 'Refreshing...' : 'Refresh Queue'}
+        <div className="flex items-center gap-3">
+          {user?.phone && (
+            <span className="font-mono text-xs text-slate-500" aria-label="Signed-in admin phone">
+              {user.phone}
+            </span>
+          )}
+          <Button
+            variant="secondary"
+            onClick={() => void loadPendingKyc()}
+            disabled={loading || !queueAvailable}
+            title={queueAvailable ? undefined : 'Backend route not registered yet'}
+          >
+            {loading ? 'Refreshing…' : 'Refresh Queue'}
           </Button>
-        )}
+        </div>
       </header>
 
       {error && (
@@ -125,49 +119,36 @@ export default function AdminConsolePage() {
         </div>
       )}
 
-      {step !== 'authed' ? (
-        <Card className="mx-auto max-w-md">
-          {step === 'phone' ? (
-            <form onSubmit={handleRequestOtp} className="grid gap-4">
-              <h2 className="text-lg font-bold text-slate-900">Admin Sign In</h2>
-              <TextField
-                id="admin-phone"
-                label="Admin Mobile (+91)"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-              />
-              <Button type="submit" disabled={loading}>
-                {loading ? 'Sending...' : 'Send OTP'}
-              </Button>
-            </form>
-          ) : (
-            <form onSubmit={handleVerifyOtp} className="grid gap-4">
-              <h2 className="text-lg font-bold text-slate-900">Verify Admin OTP</h2>
-              <TextField
-                id="admin-otp"
-                label="6-Digit OTP"
-                value={otp}
-                onChange={(e) => setOtp(e.target.value)}
-              />
-              <div className="flex gap-2">
-                <Button type="submit" disabled={loading} className="flex-1">
-                  {loading ? 'Verifying...' : 'Sign In'}
-                </Button>
-                <Button
-                  type="button"
-                  variant="secondary"
-                  disabled={loading}
-                  onClick={() => {
-                    setStep('phone');
-                    setOtp('');
-                    setError(null);
-                  }}
-                >
-                  Change Number
-                </Button>
-              </div>
-            </form>
-          )}
+      {unavailable ? (
+        <Card>
+          <h2 className="text-sm font-bold text-slate-900">
+            KYC queue actions are hidden until the backend routes exist
+          </h2>
+          <p className="mt-2 text-sm text-slate-600">
+            The permission registry marks these actions as awaiting a backend route, so no request
+            is sent and nothing is fabricated or marked locally. When the API ships, flip the entry
+            in{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">src/lib/permissions.ts</code>{' '}
+            to <code>enforced</code> and the queue/actions appear.
+          </p>
+          <dl className="mt-4 grid gap-2 text-xs">
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 px-3 py-2">
+              <dt className="font-semibold text-slate-700">{queueDefinition.action}</dt>
+              <dd>
+                <Badge tone="warning">
+                  {queueDefinition.method} {queueDefinition.path}
+                </Badge>
+              </dd>
+            </div>
+            <div className="flex items-center justify-between gap-4 rounded-lg bg-slate-50 px-3 py-2">
+              <dt className="font-semibold text-slate-700">{reviewDefinition.action}</dt>
+              <dd>
+                <Badge tone="warning">
+                  {reviewDefinition.method} {reviewDefinition.path}
+                </Badge>
+              </dd>
+            </div>
+          </dl>
         </Card>
       ) : loading && queue.length === 0 ? (
         <div className="grid gap-4">
@@ -187,12 +168,21 @@ export default function AdminConsolePage() {
                 <div className="font-semibold text-slate-900">{item.phone}</div>
                 <div className="text-xs text-slate-500">User ID: {item.userId}</div>
               </div>
-              <div className="flex gap-2">
-                <Button onClick={() => handleReview(item.userId, 'VERIFIED')}>Approve</Button>
-                <Button variant="danger" onClick={() => handleReview(item.userId, 'REJECTED')}>
-                  Reject
-                </Button>
-              </div>
+              {canReview ? (
+                <div className="flex gap-2">
+                  <Button onClick={() => void handleReview(item.userId, 'VERIFIED')}>
+                    Approve
+                  </Button>
+                  <Button
+                    variant="danger"
+                    onClick={() => void handleReview(item.userId, 'REJECTED')}
+                  >
+                    Reject
+                  </Button>
+                </div>
+              ) : (
+                <Badge tone="neutral">Read-only — review permission required</Badge>
+              )}
             </Card>
           ))}
         </div>

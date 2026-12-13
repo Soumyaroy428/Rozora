@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import { AdminAuthProvider } from '../components/admin-auth-provider';
 import { AdminShell } from '../components/admin-shell';
 import './globals.css';
 
@@ -11,7 +12,9 @@ export default function RootLayout({ children }: { children: React.ReactNode }) 
   return (
     <html lang="en">
       <body>
-        <AdminShell>{children}</AdminShell>
+        <AdminAuthProvider>
+          <AdminShell>{children}</AdminShell>
+        </AdminAuthProvider>
       </body>
     </html>
   );

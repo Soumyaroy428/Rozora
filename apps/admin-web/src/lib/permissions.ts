@@ -1,0 +1,133 @@
+/**
+ * Single source of truth for admin permissions (CP-84).
+ *
+ * The backend role model is exactly the Prisma `UserRole` enum
+ * (`WORKER | EMPLOYER | ADMIN`) — there are no admin sub-roles or permission
+ * tables. Every registered `/api/v1/admin/*` route is guarded by
+ * `requireRole('ADMIN')` (`server/api/src/middleware/auth.ts`), so the client
+ * mirror is deliberately simple: only a server-confirmed ADMIN session holds
+ * these permissions. The server always remains the authority.
+ *
+ * `endpointState` is verified against the registered routes, not assumed:
+ * - `enforced`   — route exists and is ADMIN-guarded
+ * - `unregistered` — screen/action exists in the UI spec but no HTTP route is
+ *   registered yet; actions must stay hidden and never fake success
+ * - `client-only` — navigation/read-only UI with no API call
+ */
+
+export type AdminRoleName = 'WORKER' | 'EMPLOYER' | 'ADMIN';
+
+export type AdminPermissionId =
+  | 'admin.ping'
+  | 'kyc.pending.read'
+  | 'kyc.review.write'
+  | 'disputes.resolve.write'
+  | 'access.matrix.read';
+
+export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
+
+export interface AdminPermissionDefinition {
+  id: AdminPermissionId;
+  label: string;
+  screen: string;
+  action: string;
+  method: 'GET' | 'POST' | null;
+  path: string | null;
+  endpointState: EndpointState;
+  requiredRole: AdminRoleName;
+  /** Where the backend guard/route was verified (or why it is missing). */
+  verifiedIn: string;
+}
+
+export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] = [
+  {
+    id: 'admin.ping',
+    label: 'Admin API access check',
+    screen: 'Sign-in / session hydration',
+    action: 'Prove the server-confirmed session can reach an ADMIN-only route',
+    method: 'GET',
+    path: '/api/v1/admin/ping',
+    endpointState: 'enforced',
+    requiredRole: 'ADMIN',
+    verifiedIn: "server/api/src/routes/me.ts — requireRole('ADMIN')",
+  },
+  {
+    id: 'kyc.pending.read',
+    label: 'Pending KYC queue',
+    screen: 'KYC Review Queue',
+    action: 'Load pending worker/employer KYC submissions',
+    method: 'GET',
+    path: '/api/v1/admin/kyc/pending',
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn: 'No pending-KYC route is registered in server/api/src/app.ts',
+  },
+  {
+    id: 'kyc.review.write',
+    label: 'KYC review decision',
+    screen: 'KYC Review Queue',
+    action: 'Approve or reject a KYC submission',
+    method: 'POST',
+    path: '/api/v1/admin/kyc/:userId/review',
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn: 'No KYC review route is registered in server/api/src/app.ts',
+  },
+  {
+    id: 'disputes.resolve.write',
+    label: 'Dispute resolution',
+    screen: 'Dispute Resolution',
+    action: 'Resolve or reject an attendance dispute (with penalty)',
+    method: 'POST',
+    path: '/api/v1/admin/disputes/:disputeId/resolve',
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn: 'No dispute-resolution route is registered in server/api/src/app.ts',
+  },
+  {
+    id: 'access.matrix.read',
+    label: 'Access matrix view',
+    screen: 'Access Matrix',
+    action: 'Read the permission/role matrix (no API call)',
+    method: null,
+    path: null,
+    endpointState: 'client-only',
+    requiredRole: 'ADMIN',
+    verifiedIn: 'Client-side reference page; exposes no protected data',
+  },
+];
+
+const PERMISSIONS_BY_ID = new Map<AdminPermissionId, AdminPermissionDefinition>(
+  ADMIN_PERMISSION_DEFINITIONS.map((definition) => [definition.id, definition]),
+);
+
+export function getPermissionDefinition(id: AdminPermissionId): AdminPermissionDefinition {
+  const definition = PERMISSIONS_BY_ID.get(id);
+  if (!definition) {
+    throw new Error(`Unknown admin permission: ${id}`);
+  }
+  return definition;
+}
+
+/**
+ * Client-side mirror of `requireRole('ADMIN')`. Unknown or unauthenticated
+ * roles hold no admin permissions. This never replaces the server check.
+ */
+export function roleHasPermission(role: string | null | undefined, id: AdminPermissionId): boolean {
+  if (role !== 'ADMIN') return false;
+  return getPermissionDefinition(id).requiredRole === 'ADMIN';
+}
+
+/** False when the action has no registered backend route yet (must stay hidden). */
+export function isPermissionAvailable(id: AdminPermissionId): boolean {
+  return getPermissionDefinition(id).endpointState !== 'unregistered';
+}
+
+export function describeEndpointState(state: EndpointState): {
+  label: string;
+  tone: 'success' | 'warning' | 'neutral';
+} {
+  if (state === 'enforced') return { label: 'Backend enforced', tone: 'success' };
+  if (state === 'unregistered') return { label: 'Awaiting backend route', tone: 'warning' };
+  return { label: 'Client-only', tone: 'neutral' };
+}
