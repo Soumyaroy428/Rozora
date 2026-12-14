@@ -27,6 +27,7 @@ export type AdminPermissionId =
   | 'workers.read'
   | 'workers.profile.read'
   | 'workers.verify.write'
+  | 'shifts.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -148,6 +149,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN worker KYC decision route is registered; KYC routes are WORKER/EMPLOYER provider-driven submissions (server/api/src/routes/kyc.ts)',
+  },
+  {
+    id: 'shifts.read',
+    label: 'Shift directory',
+    screen: 'Shift Management',
+    action: 'List admin-visible shifts with status and date filters plus pagination',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN shift list route is registered; GET /api/v1/employer/shifts is EMPLOYER-only, owner-scoped and accepts no filters (server/api/src/routes/shifts.ts)',
   },
   {
     id: 'access.matrix.read',

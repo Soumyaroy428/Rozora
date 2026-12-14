@@ -56,6 +56,12 @@ const ADMIN_ROUTES = [
       'Gated approve/reject/resubmit decision shell; no ADMIN decision route, reason catalogue or KYC audit entries exist (CP-94).',
   },
   {
+    href: '/shifts',
+    label: 'Shift management',
+    description:
+      'Shift directory readiness; no ADMIN shift list endpoint, status/date filter or pagination contract exists, so no rows are shown (CP-95).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

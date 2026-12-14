@@ -52,6 +52,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Worker directory readiness, field masking and access controls',
   },
   {
+    href: '/shifts',
+    label: 'Shifts',
+    shortLabel: 'Shifts',
+    description: 'Shift directory readiness, lifecycle status and filter contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

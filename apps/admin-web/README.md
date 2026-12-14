@@ -243,6 +243,25 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   duplicate-decision handling and resubmission notification as blocked, with an
   unblock checklist. Registry entry `workers.verify.write` is `unregistered`.
 
+## Shift management list (CP-95)
+
+- CP-95 requires an ADMIN-visible shift list with status and date filters. No
+  ADMIN shift route exists, so `/shifts` is a gated readiness page with **no
+  rows, filters, date pickers or pagination controls**.
+- Verified: `GET /api/v1/employer/shifts` is EMPLOYER-only, owner-scoped
+  (`where: { store: { employerId } }`), sorted by `startTime desc`, and accepts
+  no status/date query, page, cursor or total. `GET /api/v1/shifts/nearby` is
+  WORKER-only OPEN-shift discovery; the only `/api/v1/admin/*` route is admin
+  ping.
+- `ShiftStatus` is OPEN/FILLED/IN_PROGRESS/COMPLETED/CANCELLED. The database has
+  `@@index([status, startTime])`, but an index is not an API filter contract and
+  no admin endpoint accepts either filter.
+- `ShiftDto` is local to `services/shift-service.ts`, not exported through
+  `@rozora/shared-types`; `@rozora/api-client` has no shift list method. Financial
+  fields (wages, fees, standby bonus) are restricted data in any future DTO.
+- Registry entry `shifts.read` is `unregistered`; readiness content is in
+  `src/lib/shifts.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -276,6 +295,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/workers`                   | Worker management readiness — no list API or DTO (CP-92)     |
 | `/workers/[workerId]`        | Worker profile/doc readiness — no record read (CP-93)        |
 | `/workers/[workerId]/review` | Worker decision readiness — no decision route (CP-94)        |
+| `/shifts`                    | Shift management readiness — no admin list/filters (CP-95)   |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
