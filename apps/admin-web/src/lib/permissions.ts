@@ -23,6 +23,7 @@ export type AdminPermissionId =
   | 'kyc.review.write'
   | 'disputes.resolve.write'
   | 'employers.read'
+  | 'employers.verify.write'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -96,6 +97,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No employer list route is registered; only GET /api/v1/admin/ping is ADMIN-guarded (server/api/src/routes/me.ts)',
+  },
+  {
+    id: 'employers.verify.write',
+    label: 'Employer verification decision',
+    screen: 'Employer Management',
+    action: 'Approve, reject or request more information for an employer',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No employer verification route is registered; KYC routes are WORKER/EMPLOYER provider submissions (server/api/src/routes/kyc.ts)',
   },
   {
     id: 'access.matrix.read',

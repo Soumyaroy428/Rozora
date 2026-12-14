@@ -2,6 +2,12 @@ import type { Metadata } from 'next';
 import Link from 'next/link';
 import { Badge, Card, EmptyState, ErrorBanner } from '../../../components/ui/primitives';
 import {
+  EMPLOYER_VERIFICATION_ACTIONS,
+  EMPLOYER_VERIFICATION_CONTROLS,
+  EMPLOYER_VERIFICATION_TEST_STATUS,
+  EMPLOYER_VERIFICATION_UNBLOCK_STEPS,
+} from '../../../lib/employer-actions';
+import {
   EMPLOYER_DETAIL_CONTROLS,
   EMPLOYER_DETAIL_FIELDS,
   EMPLOYER_DETAIL_SECTIONS,
@@ -9,6 +15,7 @@ import {
   EMPLOYER_DETAIL_UNBLOCK_STEPS,
   isEmployerIdShape,
 } from '../../../lib/employer-detail';
+import { getPermissionDefinition, isPermissionAvailable } from '../../../lib/permissions';
 
 export const metadata: Metadata = {
   title: 'Employer detail · Rozora Admin Console',
@@ -31,13 +38,15 @@ export default async function EmployerDetailPage({
 }) {
   const { employerId } = await params;
   const idShapeValid = isEmployerIdShape(employerId);
+  const actionPermission = getPermissionDefinition('employers.verify.write');
+  const actionAvailable = isPermissionAvailable('employers.verify.write');
 
   return (
     <main className="mx-auto max-w-5xl px-6 py-10">
       <header className="mb-8 flex flex-wrap items-center justify-between gap-4 border-b border-slate-200 pb-4">
         <div className="flex flex-wrap items-center gap-3">
           <h1 className="text-2xl font-extrabold text-slate-900">Employer Detail</h1>
-          <Badge tone="warning">Awaiting API · CP-90</Badge>
+          <Badge tone="warning">Awaiting API · CP-90/91</Badge>
         </div>
         <Link
           href="/employers"
@@ -51,7 +60,8 @@ export default async function EmployerDetailPage({
         CP-90 requires allowed business details, documents and status history. No ADMIN employer
         detail, document, status-history or audit-read endpoint is registered, so this page fetches
         nothing and displays no employer field values. It documents the exact blockers and the
-        controls that must exist before sensitive data can be shown.
+        controls that must exist before sensitive data can be shown. CP-91 verification actions are
+        blocked for the same reason and documented at the end of this page.
       </p>
 
       <Card className="mb-6">
@@ -270,6 +280,115 @@ export default async function EmployerDetailPage({
         <Card>
           <ol className="grid list-decimal gap-2 pl-5 text-sm text-slate-700">
             {EMPLOYER_DETAIL_UNBLOCK_STEPS.map((step) => (
+              <li key={step}>{step}</li>
+            ))}
+          </ol>
+        </Card>
+      </section>
+
+      <section aria-labelledby="actions-heading" className="mt-10">
+        <div className="mb-3 flex flex-wrap items-center gap-2">
+          <h2 id="actions-heading" className="text-sm font-bold text-slate-900">
+            Verification actions (CP-91)
+          </h2>
+          <Badge tone="warning">Awaiting API · CP-91</Badge>
+          <Badge tone="danger">
+            {EMPLOYER_VERIFICATION_ACTIONS.filter((action) => action.state === 'blocked').length}{' '}
+            blocked
+          </Badge>
+        </div>
+        <Card className="mb-4">
+          <p className="text-sm text-slate-600">
+            No approve, reject or request-more-info control is rendered, and this page sends no
+            verification-decision request. The backend supports none of the exact transitions, so a
+            clickable control would only fake an outcome.
+          </p>
+          <p className="mt-2 text-xs text-slate-500">
+            Registry entry <code>{actionPermission.id}</code> is currently{' '}
+            <strong>{actionAvailable ? 'available' : 'unregistered'}</strong>.{' '}
+            {actionPermission.verifiedIn}.
+          </p>
+        </Card>
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full min-w-[54rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 font-semibold">Action</th>
+                <th className="px-4 py-3 font-semibold">Required transition</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EMPLOYER_VERIFICATION_ACTIONS.map((action) => (
+                <tr key={action.id} className="border-b border-slate-100 last:border-0">
+                  <td className="px-4 py-3 font-semibold text-slate-900">{action.label}</td>
+                  <td className="max-w-xs px-4 py-3 text-xs text-slate-600">
+                    {action.requiredTransition}
+                  </td>
+                  <td className="px-4 py-3">{stateBadge(action.state)}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{action.evidence}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+
+        <h3 className="mb-3 mt-8 text-sm font-bold text-slate-900">
+          Reason, audit and unauthorized-action evidence
+        </h3>
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full min-w-[50rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 font-semibold">Control</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EMPLOYER_VERIFICATION_CONTROLS.map((control) => (
+                <tr key={control.id} className="border-b border-slate-100 last:border-0">
+                  <td className="px-4 py-3 font-semibold text-slate-900">{control.label}</td>
+                  <td className="px-4 py-3">{stateBadge(control.state)}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{control.evidence}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+        <p className="mt-2 text-xs text-slate-500">
+          Documentation mismatch: <code>docs/FRONTEND_API_MAPPING.md</code> marks the pending/review
+          KYC routes as <code>VERIFIED</code>, but <code>server/api/src/app.ts</code> registers
+          neither. Code is authoritative for this gate.
+        </p>
+
+        <h3 className="mb-3 mt-8 text-sm font-bold text-slate-900">CP-91 test status</h3>
+        <Card className="overflow-x-auto p-0">
+          <table className="w-full min-w-[46rem] border-collapse text-left text-sm">
+            <thead>
+              <tr className="border-b border-slate-200 bg-slate-50 text-xs uppercase tracking-wide text-slate-500">
+                <th className="px-4 py-3 font-semibold">Test</th>
+                <th className="px-4 py-3 font-semibold">Status</th>
+                <th className="px-4 py-3 font-semibold">Evidence</th>
+              </tr>
+            </thead>
+            <tbody>
+              {EMPLOYER_VERIFICATION_TEST_STATUS.map((test) => (
+                <tr key={test.id} className="border-b border-slate-100 last:border-0">
+                  <td className="px-4 py-3 font-semibold text-slate-900">{test.label}</td>
+                  <td className="px-4 py-3">{stateBadge(test.state)}</td>
+                  <td className="px-4 py-3 text-xs text-slate-600">{test.evidence}</td>
+                </tr>
+              ))}
+            </tbody>
+          </table>
+        </Card>
+
+        <h3 className="mb-3 mt-8 text-sm font-bold text-slate-900">Action unblock checklist</h3>
+        <Card>
+          <ol className="grid list-decimal gap-2 pl-5 text-sm text-slate-700">
+            {EMPLOYER_VERIFICATION_UNBLOCK_STEPS.map((step) => (
               <li key={step}>{step}</li>
             ))}
           </ol>

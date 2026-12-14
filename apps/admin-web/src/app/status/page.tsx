@@ -35,7 +35,7 @@ const ADMIN_ROUTES = [
     href: '/employers/00000000-0000-4000-8000-000000000000',
     label: 'Employer detail readiness',
     description:
-      'Gated detail shell; no ADMIN employer detail, document, status-history or audit-read route exists (CP-90).',
+      'Gated detail/action shell; no ADMIN employer detail, document, status-history, audit-read or decision route exists (CP-90/91).',
   },
   {
     href: '/',
