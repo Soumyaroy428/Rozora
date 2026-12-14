@@ -26,6 +26,12 @@ const ADMIN_ROUTES = [
       'Gated map readiness: no provider or ADMIN location route exists, so no map is rendered (CP-88).',
   },
   {
+    href: '/employers',
+    label: 'Employer management',
+    description:
+      'Employer directory readiness; no ADMIN employer list endpoint exists, so no rows are shown (CP-89).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -79,6 +79,19 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/employers') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M4 21V7.5L12 3l8 4.5V21M9 21v-6h6v6M8 10h.01M12 10h.01M16 10h.01M8 13.5h.01M12 13.5h.01M16 13.5h.01"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

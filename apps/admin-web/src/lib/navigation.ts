@@ -40,6 +40,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Review pending worker and employer KYC submissions',
   },
   {
+    href: '/employers',
+    label: 'Employers',
+    shortLabel: 'Employers',
+    description: 'Employer directory readiness and access controls',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

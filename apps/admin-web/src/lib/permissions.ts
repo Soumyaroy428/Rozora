@@ -22,6 +22,7 @@ export type AdminPermissionId =
   | 'kyc.pending.read'
   | 'kyc.review.write'
   | 'disputes.resolve.write'
+  | 'employers.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -83,6 +84,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     endpointState: 'unregistered',
     requiredRole: 'ADMIN',
     verifiedIn: 'No dispute-resolution route is registered in server/api/src/app.ts',
+  },
+  {
+    id: 'employers.read',
+    label: 'Employer directory',
+    screen: 'Employer Management',
+    action: 'List, search, filter and paginate employer records',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No employer list route is registered; only GET /api/v1/admin/ping is ADMIN-guarded (server/api/src/routes/me.ts)',
   },
   {
     id: 'access.matrix.read',

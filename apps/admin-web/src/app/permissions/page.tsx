@@ -51,6 +51,10 @@ export default function AdminPermissionsPage() {
                       <code className="break-all text-xs text-slate-700">
                         {definition.method} {definition.path}
                       </code>
+                    ) : definition.endpointState === 'unregistered' ? (
+                      <span className="text-xs font-semibold text-amber-700">
+                        Route not registered
+                      </span>
                     ) : (
                       <span className="text-xs text-slate-400">No API call</span>
                     )}

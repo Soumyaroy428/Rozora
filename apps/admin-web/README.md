@@ -123,6 +123,25 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Unblock checklist and gates live in `src/lib/map.ts`; UI in
   `src/app/map/page.tsx`.
 
+## Employer management (CP-89)
+
+- CP-89 requires an ADMIN employer list with search, KYC filter and pagination.
+  No ADMIN employer endpoint is registered, so `/employers` is an honest
+  readiness page: **no rows, search, filters, pagination or employer requests**.
+- Verified API state: the only ADMIN route is `GET /api/v1/admin/ping`; employer
+  store/shift/wallet routes are `requireRole('EMPLOYER')` and owner-scoped; KYC
+  submission routes allow WORKER/EMPLOYER only and expose no ADMIN read. The
+  shared client/types packages define no employer list method or DTO.
+- The page documents database fields that exist (`User`, `Store`) without reading
+  them, marks restricted KYC fields as excluded from any future list payload,
+  shows permission checks (console gate/401/403 verified; backend read blocked)
+  and the blocked search/filter/pagination tests.
+- Registry entry `employers.read` is `unregistered` in
+  `src/lib/permissions.ts`; readiness content is in `src/lib/employers.ts`.
+- Unblock: add an ADMIN-guarded list endpoint with a reviewed DTO, server-side
+  search/filter/pagination, audit policy and 401/403/empty-page tests, then wire
+  the page.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -151,6 +170,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/dashboard`   | Operations dashboard (verified metrics only, CP-86)       |
 | `/live`        | Live operations overview (polling/stale/reconnect, CP-87) |
 | `/map`         | City/area map readiness — gated, no map rendered (CP-88)  |
+| `/employers`   | Employer management readiness — no list API yet (CP-89)   |
 | `/`            | KYC review queue (actions hidden until API ships)         |
 | `/disputes`    | Dispute resolution (form hidden until API ships)          |
 | `/sign-in`     | Admin OTP sign-in (CP-83)                                 |
