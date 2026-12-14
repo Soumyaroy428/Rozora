@@ -142,6 +142,27 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   search/filter/pagination, audit policy and 401/403/empty-page tests, then wire
   the page.
 
+## Employer detail and review (CP-90)
+
+- CP-90 requires allowed business details, documents and status history. No
+  ADMIN employer detail, document, status-history or audit-read endpoint is
+  registered, so `/employers/[employerId]` fetches nothing and renders **no
+  employer field values**.
+- The route validates the employer ID **shape only** (UUID regex), shows a
+  blocked section for business details, documents and status history, and
+  documents the field policy: `totpSecret`, `aadhaarRefHash`, PAN/UPI
+  references, KYC evidence, tokens and `GstInvoice.pdfObjectKey` stay out of any
+  future admin DTO.
+- Documents: no employer-document model or route exists. The only storage read
+  route is for attendance selfies and `createSignedReadUrl` accepts only
+  `attendance-selfies/` object keys.
+- Audit/history: `User.kycStatus` has no transition history;
+  `AdminAuditLog` exists but only `AttendanceService` writes booking/dispute
+  actions, and `GET /admin/audit-logs` is listed as missing/BLOCKED in
+  `docs/FRONTEND_GAPS_AND_DECISIONS.md` (GAP-02). No sensitive read is audited.
+- Readiness content lives in `src/lib/employer-detail.ts`; the `/employers`
+  page links to a placeholder detail route for access testing only.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -165,14 +186,15 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 
 ## Existing routes
 
-| Route          | Purpose                                                   |
-| -------------- | --------------------------------------------------------- |
-| `/dashboard`   | Operations dashboard (verified metrics only, CP-86)       |
-| `/live`        | Live operations overview (polling/stale/reconnect, CP-87) |
-| `/map`         | City/area map readiness — gated, no map rendered (CP-88)  |
-| `/employers`   | Employer management readiness — no list API yet (CP-89)   |
-| `/`            | KYC review queue (actions hidden until API ships)         |
-| `/disputes`    | Dispute resolution (form hidden until API ships)          |
-| `/sign-in`     | Admin OTP sign-in (CP-83)                                 |
-| `/permissions` | Permission registry and role matrix (CP-84)               |
-| `/status`      | Bootstrap/environment diagnostics (CP-82)                 |
+| Route                     | Purpose                                                   |
+| ------------------------- | --------------------------------------------------------- |
+| `/dashboard`              | Operations dashboard (verified metrics only, CP-86)       |
+| `/live`                   | Live operations overview (polling/stale/reconnect, CP-87) |
+| `/map`                    | City/area map readiness — gated, no map rendered (CP-88)  |
+| `/employers`              | Employer management readiness — no list API yet (CP-89)   |
+| `/employers/[employerId]` | Employer detail readiness — no record read (CP-90)        |
+| `/`                       | KYC review queue (actions hidden until API ships)         |
+| `/disputes`               | Dispute resolution (form hidden until API ships)          |
+| `/sign-in`                | Admin OTP sign-in (CP-83)                                 |
+| `/permissions`            | Permission registry and role matrix (CP-84)               |
+| `/status`                 | Bootstrap/environment diagnostics (CP-82)                 |

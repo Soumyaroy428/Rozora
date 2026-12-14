@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Badge, Card, EmptyState } from '../../components/ui/primitives';
 import {
   EMPLOYER_API_FACTS,
@@ -166,6 +167,32 @@ export default function EmployerManagementPage() {
           Search, filter and pagination controls are intentionally not rendered: producing a
           client-side result from invented data would misrepresent an unavailable API.
         </p>
+      </section>
+
+      <section aria-labelledby="detail-heading" className="mt-10">
+        <h2 id="detail-heading" className="mb-3 text-sm font-bold text-slate-900">
+          Employer detail route (CP-90)
+        </h2>
+        <Card>
+          <p className="text-sm text-slate-600">
+            A detail readiness shell exists at{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+              /employers/[employerId]
+            </code>
+            . It is ADMIN-gated, fetches no employer data and shows only blocked business-detail,
+            document, status-history and audit controls. The link below uses a placeholder UUID for
+            route testing only.
+          </p>
+          <Link
+            href="/employers/00000000-0000-4000-8000-000000000000"
+            className="mt-4 inline-flex rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-2"
+          >
+            Open detail readiness shell
+          </Link>
+          <p className="mt-2 text-xs text-slate-500">
+            No record is looked up for this placeholder; no employer API request is made.
+          </p>
+        </Card>
       </section>
 
       <section aria-labelledby="permissions-heading" className="mt-10">

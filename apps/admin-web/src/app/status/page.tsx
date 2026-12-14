@@ -32,6 +32,12 @@ const ADMIN_ROUTES = [
       'Employer directory readiness; no ADMIN employer list endpoint exists, so no rows are shown (CP-89).',
   },
   {
+    href: '/employers/00000000-0000-4000-8000-000000000000',
+    label: 'Employer detail readiness',
+    description:
+      'Gated detail shell; no ADMIN employer detail, document, status-history or audit-read route exists (CP-90).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -101,6 +101,13 @@ export function buildBreadcrumbs(pathname: string): AdminBreadcrumb[] {
       .split('/')
       .filter(Boolean);
     items.push({ label: match.label, href: remainder.length > 0 ? match.href : undefined });
+    if (match.href === '/employers' && remainder.length > 0) {
+      items.push({ label: 'Employer Detail' });
+      for (const segment of remainder.slice(1)) {
+        items.push({ label: humanizeSegment(segment) });
+      }
+      return items;
+    }
     for (const segment of remainder) {
       items.push({ label: humanizeSegment(segment) });
     }
