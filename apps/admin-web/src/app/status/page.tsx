@@ -20,6 +20,12 @@ const ADMIN_ROUTES = [
       'Polling freshness, reconnect and stale states for verified signals (CP-87). Active shifts remain unavailable.',
   },
   {
+    href: '/map',
+    label: 'City / Area Operations Map',
+    description:
+      'Gated map readiness: no provider or ADMIN location route exists, so no map is rendered (CP-88).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -104,6 +104,25 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Policy, capability registry and connection classification live in
   `src/lib/live.ts`; UI in `src/app/live/live-operations.tsx`.
 
+## City / area operations map (CP-88)
+
+- CP-88 is gated: a map is implemented only if the backend provides usable
+  location data **and** an approved map provider/configuration exists. Neither
+  condition is met, so `/map` is an honest readiness page that renders **no map
+  SDK, tiles, third-party scripts or coordinates**.
+- Verified blockers: no Mapbox/MapLibre/Leaflet/Google Maps dependency and no
+  provider config (`apps/admin-web/.env.example` exposes only
+  `NEXT_PUBLIC_API_URL`); the only ADMIN route is `GET /api/v1/admin/ping`;
+  store coordinates are owner-scoped under EMPLOYER `/api/v1/employer/stores`;
+  `WORKER /api/v1/shifts/nearby` returns distances, not coordinates; attendance
+  location has no HTTP route.
+- `/map` lists the readiness gates, location data boundaries, required privacy
+  and access controls (aggregate cells, minimum cohort, no raw worker
+  coordinates/PII, approved purpose, audit logging) and test status. Clustering
+  and missing-coordinate tests are marked blocked; a loading state is not faked.
+- Unblock checklist and gates live in `src/lib/map.ts`; UI in
+  `src/app/map/page.tsx`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -131,6 +150,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | -------------- | --------------------------------------------------------- |
 | `/dashboard`   | Operations dashboard (verified metrics only, CP-86)       |
 | `/live`        | Live operations overview (polling/stale/reconnect, CP-87) |
+| `/map`         | City/area map readiness — gated, no map rendered (CP-88)  |
 | `/`            | KYC review queue (actions hidden until API ships)         |
 | `/disputes`    | Dispute resolution (form hidden until API ships)          |
 | `/sign-in`     | Admin OTP sign-in (CP-83)                                 |

@@ -28,6 +28,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Polling freshness for verified operational signals',
   },
   {
+    href: '/map',
+    label: 'Operations Map',
+    shortLabel: 'Map',
+    description: 'City/area map readiness and location privacy gates',
+  },
+  {
     href: '/',
     label: 'KYC Queue',
     shortLabel: 'KYC',
