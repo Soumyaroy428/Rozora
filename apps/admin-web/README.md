@@ -70,21 +70,6 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   reachable without a session.
 - Layout verified at mobile (390 px), tablet (768 px) and desktop (1280 px).
 
-## Dashboard shell (CP-85)
-
-- Responsive navigation: persistent sidebar from `lg`, slide-over drawer below
-  `lg` with backdrop, Escape-to-close, focus trap, body scroll lock and
-  close-on-route-change.
-- Sticky header with breadcrumbs derived from `src/lib/navigation.ts` (one
-  source for nav labels, page labels and breadcrumb segments) and the account
-  user menu.
-- User menu: avatar initials, server-confirmed role badge, account phone,
-  Access Matrix / System Status shortcuts and sign-out. Closes on outside click
-  or Escape and returns focus to the trigger.
-- The `/sign-in` route intentionally bypasses the shell; `/status` stays
-  reachable without a session.
-- Layout verified at mobile (390 px), tablet (768 px) and desktop (1280 px).
-
 ## Operations dashboard (CP-86)
 
 - `/dashboard` shows only values from registered routes:
@@ -99,6 +84,25 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   `src/lib/metrics.ts` + `src/app/dashboard/operations-dashboard.tsx`.
 - "Last checked" is the client refresh time; the dependency timestamp is the
   server's own `timestamp` value.
+
+## Live operations overview (CP-87)
+
+- `/live` polls the only two verified live sources — public
+  `GET /api/v1/health` and ADMIN `GET /api/v1/admin/ping` — every 15 seconds
+  after each response settles.
+- Each source records its own last successful update; the connection state is
+  `connecting`, `live`, `reconnecting`, `stale` or `offline` and never claims
+  freshness that was not received.
+- Data becomes **stale after 45 seconds** without a successful response.
+  Requests abort after 10 seconds; polling retries automatically, runs
+  immediately when the tab becomes visible and reconnects on the browser
+  `online` event.
+- Active shifts and realtime push updates are rendered as **unavailable**:
+  `server/api/src/routes/shifts.ts` has no ADMIN overview route and
+  `server/api/package.json` declares no Socket.IO/WebSocket dependency. No
+  placeholder count or invented channel is shown.
+- Policy, capability registry and connection classification live in
+  `src/lib/live.ts`; UI in `src/app/live/live-operations.tsx`.
 
 ## Permissions and route protection (CP-84)
 
@@ -123,11 +127,12 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 
 ## Existing routes
 
-| Route          | Purpose                                             |
-| -------------- | --------------------------------------------------- |
-| `/dashboard`   | Operations dashboard (verified metrics only, CP-86) |
-| `/`            | KYC review queue (actions hidden until API ships)   |
-| `/disputes`    | Dispute resolution (form hidden until API ships)    |
-| `/sign-in`     | Admin OTP sign-in (CP-83)                           |
-| `/permissions` | Permission registry and role matrix (CP-84)         |
-| `/status`      | Bootstrap/environment diagnostics (CP-82)           |
+| Route          | Purpose                                                   |
+| -------------- | --------------------------------------------------------- |
+| `/dashboard`   | Operations dashboard (verified metrics only, CP-86)       |
+| `/live`        | Live operations overview (polling/stale/reconnect, CP-87) |
+| `/`            | KYC review queue (actions hidden until API ships)         |
+| `/disputes`    | Dispute resolution (form hidden until API ships)          |
+| `/sign-in`     | Admin OTP sign-in (CP-83)                                 |
+| `/permissions` | Permission registry and role matrix (CP-84)               |
+| `/status`      | Bootstrap/environment diagnostics (CP-82)                 |

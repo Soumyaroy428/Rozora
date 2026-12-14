@@ -14,6 +14,12 @@ const ADMIN_ROUTES = [
     description: 'Live platform health plus honest unavailable operational metrics (CP-86).',
   },
   {
+    href: '/live',
+    label: 'Live operations overview',
+    description:
+      'Polling freshness, reconnect and stale states for verified signals (CP-87). Active shifts remain unavailable.',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

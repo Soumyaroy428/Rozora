@@ -22,6 +22,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Operational metrics connected to verified endpoints',
   },
   {
+    href: '/live',
+    label: 'Live Overview',
+    shortLabel: 'Live',
+    description: 'Polling freshness for verified operational signals',
+  },
+  {
     href: '/',
     label: 'KYC Queue',
     shortLabel: 'KYC',
@@ -48,7 +54,7 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
 ];
 
 export function findNavItem(pathname: string): AdminNavItem | undefined {
-  if (pathname === '/') return ADMIN_NAV_ITEMS[0];
+  if (pathname === '/') return ADMIN_NAV_ITEMS.find((item) => item.href === '/');
   return ADMIN_NAV_ITEMS.find(
     (item) => item.href !== '/' && (pathname === item.href || pathname.startsWith(`${item.href}/`)),
   );
