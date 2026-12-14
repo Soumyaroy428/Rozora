@@ -43,12 +43,20 @@ export default async function WorkerDetailPage({
           <h1 className="text-2xl font-extrabold text-slate-900">Worker Detail</h1>
           <Badge tone="warning">Awaiting API · CP-93</Badge>
         </div>
-        <Link
-          href="/workers"
-          className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
-        >
-          Back to worker readiness
-        </Link>
+        <div className="flex flex-wrap gap-2">
+          <Link
+            href={`/workers/${encodeURIComponent(workerId)}/review`}
+            className="rounded-lg bg-teal-700 px-3 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-2"
+          >
+            Verification decisions
+          </Link>
+          <Link
+            href="/workers"
+            className="rounded-lg border border-slate-300 px-3 py-2 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
+          >
+            Back to worker readiness
+          </Link>
+        </div>
       </header>
 
       <p className="mb-6 max-w-3xl text-sm text-slate-600">

@@ -226,6 +226,23 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Registry entry `workers.profile.read` is `unregistered`; readiness content is
   in `src/lib/worker-detail.ts`; `/workers` links to a placeholder detail route.
 
+## Worker verification decisions (CP-94)
+
+- CP-94 permits only backend-supported decisions and reason codes. No ADMIN
+  worker KYC decision route exists, so `/workers/[workerId]/review` renders
+  **no approve/reject/resubmit controls** and sends no decision request.
+- `KycStatus` is `PENDING | VERIFIED | REJECTED`; there is no resubmission
+  state, admin reason catalogue or stored decision reason. Provider rejection
+  strings (`AADHAAR_VERIFICATION_FAILED`, `PAN_INVALID`, underage handling) are
+  provider output, not admin-selectable codes.
+- Audit: `AdminAuditLog` exists, but only `AttendanceService` writes entries
+  (`BOOKING_COMPLETED`, `DISPUTE_OPENED`, `DISPUTE_RESOLVED`). `KycService`
+  writes none, and no audit-read route exists (GAP-02), so preserved decision
+  history cannot be displayed or tested.
+- The page documents required transitions, reason enforcement, audit fields,
+  duplicate-decision handling and resubmission notification as blocked, with an
+  unblock checklist. Registry entry `workers.verify.write` is `unregistered`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -249,17 +266,18 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 
 ## Existing routes
 
-| Route                     | Purpose                                                      |
-| ------------------------- | ------------------------------------------------------------ |
-| `/dashboard`              | Operations dashboard (verified metrics only, CP-86)          |
-| `/live`                   | Live operations overview (polling/stale/reconnect, CP-87)    |
-| `/map`                    | City/area map readiness — gated, no map rendered (CP-88)     |
-| `/employers`              | Employer management readiness — no list API yet (CP-89)      |
-| `/employers/[employerId]` | Employer detail/action readiness — no record read (CP-90/91) |
-| `/workers`                | Worker management readiness — no list API or DTO (CP-92)     |
-| `/workers/[workerId]`     | Worker profile/doc readiness — no record read (CP-93)        |
-| `/`                       | KYC review queue (actions hidden until API ships)            |
-| `/disputes`               | Dispute resolution (form hidden until API ships)             |
-| `/sign-in`                | Admin OTP sign-in (CP-83)                                    |
-| `/permissions`            | Permission registry and role matrix (CP-84)                  |
-| `/status`                 | Bootstrap/environment diagnostics (CP-82)                    |
+| Route                        | Purpose                                                      |
+| ---------------------------- | ------------------------------------------------------------ |
+| `/dashboard`                 | Operations dashboard (verified metrics only, CP-86)          |
+| `/live`                      | Live operations overview (polling/stale/reconnect, CP-87)    |
+| `/map`                       | City/area map readiness — gated, no map rendered (CP-88)     |
+| `/employers`                 | Employer management readiness — no list API yet (CP-89)      |
+| `/employers/[employerId]`    | Employer detail/action readiness — no record read (CP-90/91) |
+| `/workers`                   | Worker management readiness — no list API or DTO (CP-92)     |
+| `/workers/[workerId]`        | Worker profile/doc readiness — no record read (CP-93)        |
+| `/workers/[workerId]/review` | Worker decision readiness — no decision route (CP-94)        |
+| `/`                          | KYC review queue (actions hidden until API ships)            |
+| `/disputes`                  | Dispute resolution (form hidden until API ships)             |
+| `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
+| `/permissions`               | Permission registry and role matrix (CP-84)                  |
+| `/status`                    | Bootstrap/environment diagnostics (CP-82)                    |

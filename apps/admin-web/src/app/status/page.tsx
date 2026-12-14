@@ -50,6 +50,12 @@ const ADMIN_ROUTES = [
       'Gated worker profile/document evidence shell; no ADMIN worker detail, KYC document or review-evidence route exists (CP-93).',
   },
   {
+    href: '/workers/00000000-0000-4000-8000-000000000000/review',
+    label: 'Worker verification decisions',
+    description:
+      'Gated approve/reject/resubmit decision shell; no ADMIN decision route, reason catalogue or KYC audit entries exist (CP-94).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

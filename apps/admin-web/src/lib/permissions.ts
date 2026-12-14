@@ -26,6 +26,7 @@ export type AdminPermissionId =
   | 'employers.verify.write'
   | 'workers.read'
   | 'workers.profile.read'
+  | 'workers.verify.write'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -135,6 +136,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN worker detail or KYC document route is registered; KYC routes are WORKER/EMPLOYER submissions (server/api/src/routes/kyc.ts)',
+  },
+  {
+    id: 'workers.verify.write',
+    label: 'Worker verification decisions',
+    screen: 'Worker Verification Decisions',
+    action: 'Approve, reject or request resubmission with a persisted reason code and audit entry',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN worker KYC decision route is registered; KYC routes are WORKER/EMPLOYER provider-driven submissions (server/api/src/routes/kyc.ts)',
   },
   {
     id: 'access.matrix.read',
