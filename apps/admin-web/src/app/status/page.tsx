@@ -62,6 +62,12 @@ const ADMIN_ROUTES = [
       'Shift directory readiness; no ADMIN shift list endpoint, status/date filter or pagination contract exists, so no rows are shown (CP-95).',
   },
   {
+    href: '/shifts/00000000-0000-4000-8000-000000000000',
+    label: 'Shift detail and lifecycle',
+    description:
+      'Gated shift lifecycle/audit/intervention shell; no ADMIN detail or intervention route exists (CP-96).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

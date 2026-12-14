@@ -28,6 +28,8 @@ export type AdminPermissionId =
   | 'workers.profile.read'
   | 'workers.verify.write'
   | 'shifts.read'
+  | 'shifts.detail.read'
+  | 'shifts.intervene.write'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -161,6 +163,30 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN shift list route is registered; GET /api/v1/employer/shifts is EMPLOYER-only, owner-scoped and accepts no filters (server/api/src/routes/shifts.ts)',
+  },
+  {
+    id: 'shifts.detail.read',
+    label: 'Shift detail and lifecycle',
+    screen: 'Shift Detail',
+    action: 'Read full shift lifecycle state, history and audit data',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN shift detail route or shift history source is registered; only EMPLOYER owner-scoped shift routes exist (server/api/src/routes/shifts.ts)',
+  },
+  {
+    id: 'shifts.intervene.write',
+    label: 'Shift intervention',
+    screen: 'Shift Detail',
+    action: 'Cancel, pause, force-complete or reassign a shift with reason and audit history',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN shift intervention route is registered; employer edit/cancel are owner-checked and cannot be used by ADMIN',
   },
   {
     id: 'access.matrix.read',

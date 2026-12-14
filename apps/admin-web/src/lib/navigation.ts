@@ -127,6 +127,13 @@ export function buildBreadcrumbs(pathname: string): AdminBreadcrumb[] {
       }
       return items;
     }
+    if (match.href === '/shifts' && remainder.length > 0) {
+      items.push({ label: 'Shift Detail' });
+      for (const segment of remainder.slice(1)) {
+        items.push({ label: humanizeSegment(segment) });
+      }
+      return items;
+    }
     for (const segment of remainder) {
       items.push({ label: humanizeSegment(segment) });
     }

@@ -1,4 +1,5 @@
 import type { Metadata } from 'next';
+import Link from 'next/link';
 import { Badge, Card, EmptyState } from '../../components/ui/primitives';
 import {
   SHIFT_API_FACTS,
@@ -45,6 +46,29 @@ export default function ShiftManagementPage() {
         title="Admin shift dataset unavailable"
         description="The only /api/v1/admin/* route is GET /api/v1/admin/ping. GET /api/v1/employer/shifts is EMPLOYER-only and owner-scoped, accepts no status or date query and returns no total. There is no admin-visible shift dataset to display."
       />
+
+      <section aria-labelledby="detail-heading" className="mt-10">
+        <h2 id="detail-heading" className="mb-3 text-sm font-bold text-slate-900">
+          Shift detail route (CP-96)
+        </h2>
+        <Card>
+          <p className="text-sm text-slate-600">
+            A detail readiness shell exists at{' '}
+            <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">/shifts/[shiftId]</code>. It
+            is ADMIN-gated, fetches no shift data and shows only blocked lifecycle, audit and
+            intervention information. The link below uses a placeholder UUID for route testing only.
+          </p>
+          <Link
+            href="/shifts/00000000-0000-4000-8000-000000000000"
+            className="mt-4 inline-flex rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-2"
+          >
+            Open detail readiness shell
+          </Link>
+          <p className="mt-2 text-xs text-slate-500">
+            No record is looked up for this placeholder; no shift API request is made.
+          </p>
+        </Card>
+      </section>
 
       <section aria-labelledby="api-heading" className="mt-10">
         <div className="mb-3 flex flex-wrap items-center gap-2">

@@ -262,6 +262,28 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Registry entry `shifts.read` is `unregistered`; readiness content is in
   `src/lib/shifts.ts`.
 
+## Shift detail and intervention (CP-96)
+
+- CP-96 requires the full shift lifecycle with audit data and only
+  backend-supported interventions. No ADMIN shift detail or intervention route
+  exists, so `/shifts/[shiftId]` fetches nothing and renders no lifecycle values
+  or action controls.
+- Lifecycle writes today: publish → OPEN; booking fills → FILLED; worker
+  booking cancellation → OPEN; employer edit only OPEN (409
+  `SHIFT_NOT_EDITABLE`); employer cancel only OPEN/FILLED (409
+  `SHIFT_NOT_CANCELLABLE`) → CANCELLED. **IN_PROGRESS and COMPLETED have no
+  writer** — checkout completes a `ShiftBooking`, not the shift row.
+- Invalid-transition guards exist in code but are untested: no test asserts
+  `SHIFT_NOT_EDITABLE`, `SHIFT_NOT_CANCELLABLE`, `SHIFT_NOT_FOUND` or
+  `INVALID_TIME_WINDOW`.
+- Audit: shift transitions write no `AdminAuditLog` entry and there is no shift
+  history table. Attendance writes `BOOKING_COMPLETED` (worker ID attributed as
+  `SYSTEM_CRON`, no metadata), `DISPUTE_OPENED` and `DISPUTE_RESOLVED`; no
+  audit-read route exists (GAP-02).
+- Registry entries `shifts.detail.read` and `shifts.intervene.write` are
+  `unregistered`; readiness content is in `src/lib/shift-detail.ts`; `/shifts`
+  links to a placeholder detail route.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -296,6 +318,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/workers/[workerId]`        | Worker profile/doc readiness — no record read (CP-93)        |
 | `/workers/[workerId]/review` | Worker decision readiness — no decision route (CP-94)        |
 | `/shifts`                    | Shift management readiness — no admin list/filters (CP-95)   |
+| `/shifts/[shiftId]`          | Shift detail/lifecycle readiness — no record read (CP-96)    |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
