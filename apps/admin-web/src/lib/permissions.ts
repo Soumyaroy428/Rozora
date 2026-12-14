@@ -24,6 +24,7 @@ export type AdminPermissionId =
   | 'disputes.resolve.write'
   | 'employers.read'
   | 'employers.verify.write'
+  | 'workers.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -109,6 +110,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No employer verification route is registered; KYC routes are WORKER/EMPLOYER provider submissions (server/api/src/routes/kyc.ts)',
+  },
+  {
+    id: 'workers.read',
+    label: 'Worker directory',
+    screen: 'Worker Management',
+    action: 'List, search, filter and paginate worker records with masked sensitive fields',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN worker list route is registered; WORKER /api/v1/bookings is self-scoped and /api/v1/me returns only the caller',
   },
   {
     id: 'access.matrix.read',

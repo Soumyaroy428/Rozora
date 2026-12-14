@@ -38,6 +38,12 @@ const ADMIN_ROUTES = [
       'Gated detail/action shell; no ADMIN employer detail, document, status-history, audit-read or decision route exists (CP-90/91).',
   },
   {
+    href: '/workers',
+    label: 'Worker management',
+    description:
+      'Worker directory readiness; no ADMIN worker list endpoint or masking DTO exists, so no rows are shown (CP-92).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -182,6 +182,31 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Registry entry `employers.verify.write` is `unregistered`; readiness content
   is in `src/lib/employer-actions.ts`.
 
+## Worker management (CP-92)
+
+- CP-92 requires an ADMIN worker list with search, filters, pagination and
+  sensitive-field masking. No ADMIN worker endpoint or DTO is registered, so
+  `/workers` is an honest readiness page: **no rows, search, filters, pagination
+  or worker requests**.
+- Verified API state: the only `/api/v1/admin/*` route is
+  `GET /api/v1/admin/ping`; `GET /api/v1/bookings` is WORKER-only and scoped to
+  the caller; `GET /api/v1/me` returns only the caller; KYC routes are
+  WORKER/EMPLOYER submissions. `@rozora/api-client` and `@rozora/shared-types`
+  expose no worker list method or DTO.
+- Masking policy: phone must be masked in any list payload; `aadhaarRefHash`,
+  full UPI IDs, eShram references, KYC documents and selfie evidence are
+  excluded. Raw Aadhaar/PAN are not stored; only a dedupe hash and PAN-verified
+  boolean exist.
+- Tenant note: there is no tenant/organization model. `rbac.test.ts` verifies
+  generic 401/403 and cross-employer store IDOR; worker-list tenancy is not
+  applicable, while the list itself must be ADMIN-only and audited.
+- Sensitive-access finding: `GET /api/v1/attendance/selfie-read-url` allows
+  ADMIN for any known `attendance-selfies/` object key, does not verify booking
+  involvement and writes no audit entry. This is listed as a blocker before
+  worker evidence is exposed.
+- Registry entry `workers.read` is `unregistered`; readiness content is in
+  `src/lib/workers.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -212,6 +237,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/map`                    | City/area map readiness — gated, no map rendered (CP-88)     |
 | `/employers`              | Employer management readiness — no list API yet (CP-89)      |
 | `/employers/[employerId]` | Employer detail/action readiness — no record read (CP-90/91) |
+| `/workers`                | Worker management readiness — no list API or DTO (CP-92)     |
 | `/`                       | KYC review queue (actions hidden until API ships)            |
 | `/disputes`               | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                | Admin OTP sign-in (CP-83)                                    |
