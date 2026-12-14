@@ -207,6 +207,25 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 - Registry entry `workers.read` is `unregistered`; readiness content is in
   `src/lib/workers.ts`.
 
+## Worker profile and KYC review (CP-93)
+
+- CP-93 requires document status and review evidence. No ADMIN worker detail,
+  KYC document or review-evidence route exists, so `/workers/[workerId]`
+  fetches nothing and renders **no worker field values**.
+- No KYC document model, table or storage namespace exists; `User` stores only
+  `kycStatus`, `aadhaarRefHash`, `panVerified`, `upiVpa` and `eshramUan`. Raw
+  Aadhaar/PAN are not stored, and there is no review history or reviewer
+  attribution.
+- Signed URLs: `StorageService` issues HMAC-SHA256 URLs with a 300s read TTL and
+  120s upload TTL; `verifySignedToken` rejects expired/tampered tokens and read
+  URLs accept only `attendance-selfies/` keys. These tests cover attendance
+  selfies, not KYC documents.
+- Access gap: `GET /api/v1/attendance/selfie-read-url` lets ADMIN sign any known
+  attendance key without booking ownership or audit. KYC document access and
+  expiry remain blocked until a purpose-bound route exists.
+- Registry entry `workers.profile.read` is `unregistered`; readiness content is
+  in `src/lib/worker-detail.ts`; `/workers` links to a placeholder detail route.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -238,6 +257,7 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/employers`              | Employer management readiness — no list API yet (CP-89)      |
 | `/employers/[employerId]` | Employer detail/action readiness — no record read (CP-90/91) |
 | `/workers`                | Worker management readiness — no list API or DTO (CP-92)     |
+| `/workers/[workerId]`     | Worker profile/doc readiness — no record read (CP-93)        |
 | `/`                       | KYC review queue (actions hidden until API ships)            |
 | `/disputes`               | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                | Admin OTP sign-in (CP-83)                                    |

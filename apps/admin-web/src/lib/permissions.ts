@@ -25,6 +25,7 @@ export type AdminPermissionId =
   | 'employers.read'
   | 'employers.verify.write'
   | 'workers.read'
+  | 'workers.profile.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -122,6 +123,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN worker list route is registered; WORKER /api/v1/bookings is self-scoped and /api/v1/me returns only the caller',
+  },
+  {
+    id: 'workers.profile.read',
+    label: 'Worker profile and review evidence',
+    screen: 'Worker Management',
+    action: 'Read worker profile, KYC document status and review evidence',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN worker detail or KYC document route is registered; KYC routes are WORKER/EMPLOYER submissions (server/api/src/routes/kyc.ts)',
   },
   {
     id: 'access.matrix.read',

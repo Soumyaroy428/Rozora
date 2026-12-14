@@ -114,6 +114,13 @@ export function buildBreadcrumbs(pathname: string): AdminBreadcrumb[] {
       }
       return items;
     }
+    if (match.href === '/workers' && remainder.length > 0) {
+      items.push({ label: 'Worker Detail' });
+      for (const segment of remainder.slice(1)) {
+        items.push({ label: humanizeSegment(segment) });
+      }
+      return items;
+    }
     for (const segment of remainder) {
       items.push({ label: humanizeSegment(segment) });
     }

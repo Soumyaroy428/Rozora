@@ -44,6 +44,12 @@ const ADMIN_ROUTES = [
       'Worker directory readiness; no ADMIN worker list endpoint or masking DTO exists, so no rows are shown (CP-92).',
   },
   {
+    href: '/workers/00000000-0000-4000-8000-000000000000',
+    label: 'Worker profile readiness',
+    description:
+      'Gated worker profile/document evidence shell; no ADMIN worker detail, KYC document or review-evidence route exists (CP-93).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',
