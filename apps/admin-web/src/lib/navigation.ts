@@ -107,6 +107,13 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       'Admin notifications readiness, pipeline wiring, read state and deep-link contracts',
   },
   {
+    href: '/settings',
+    label: 'Settings',
+    shortLabel: 'Settings',
+    description:
+      'Admin settings readiness, env inventory, validation and no-secret-editing guardrails',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

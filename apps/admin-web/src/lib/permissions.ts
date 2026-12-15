@@ -39,6 +39,7 @@ export type AdminPermissionId =
   | 'risk.read'
   | 'audit.read'
   | 'notifications.read'
+  | 'settings.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -305,6 +306,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No notifications feed route exists and NotificationService is never instantiated in app.ts (server/api/src/services/notification-service.ts)',
+  },
+  {
+    id: 'settings.read',
+    label: 'Admin settings',
+    screen: 'Admin Settings',
+    action: 'Read approved non-secret operational settings (never secrets or runtime edits)',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No settings endpoint exists; configuration is boot-time env only (server/api/src/config/env.ts)',
   },
   {
     id: 'access.matrix.read',

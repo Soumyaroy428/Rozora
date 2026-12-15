@@ -122,6 +122,12 @@ const ADMIN_ROUTES = [
       'Notifications readiness; the pipeline is unwired with no feed, read-state or deep links, so no bell, badge or inbox is shown (CP-105).',
   },
   {
+    href: '/settings',
+    label: 'Admin settings and configuration',
+    description:
+      'Settings readiness; no settings endpoint exists and secrets/runtime config must never be edited in the browser, so no values or forms are shown (CP-106).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

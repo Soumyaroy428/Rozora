@@ -485,6 +485,25 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `notifications.read` is `unregistered`; readiness content
   is in `src/lib/notifications.ts`.
 
+## Admin settings and configuration (CP-106)
+
+- CP-106 requires only approved backend-supported settings, no browser
+  editing of secrets/runtime config, and validation/permission tests. No
+  settings endpoint exists, so `/settings` renders **no values or forms**.
+- Config is boot-time env only (`config/env.ts` Zod schema, 11 keys):
+  NODE_ENV/PORT/CORS origins are display candidates; DATABASE_URL,
+  REDIS_URL, JWT keys and webhook/provider secrets are never-expose. One
+  assertion exists (`loadEnv` required-key throw); bounds/enum/defaults
+  untested. Frontend config is build-time `NEXT_PUBLIC_API_URL` (/status).
+- Schema gap: `STORAGE_SIGNING_SECRET` is read ad-hoc with a hardcoded dev
+  fallback, outside the schema entirely.
+- Doc drift: root `.env.example` lists 15+ keys (Cashfree/Razorpay/Setu/R2/
+  Sentry/FCM) that the schema strips and no code reads.
+- Guardrails codified: no secret editing/inspection in browser, no runtime
+  editing, allow-list display only, separate read/write permissions.
+- Registry entry `settings.read` is `unregistered`; readiness content is in
+  `src/lib/settings.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -529,6 +548,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/risk`                      | Fraud/risk queue readiness - no flags exist (CP-103)         |
 | `/audit`                     | Admin audit log readiness - no read API (CP-104, GAP-02)     |
 | `/notifications`             | Admin notifications readiness - pipeline unwired (CP-105)    |
+| `/settings`                  | Admin settings readiness - boot-time env only (CP-106)       |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
