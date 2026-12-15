@@ -34,6 +34,7 @@ export type AdminPermissionId =
   | 'attendance.read'
   | 'payments.read'
   | 'ledger.read'
+  | 'reconciliation.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -239,6 +240,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN ledger read route is registered; wallet balances are EMPLOYER-only and LedgerService is service-only (server/api/src/routes/wallet.ts, packages/db/src/ledger-service.ts)',
+  },
+  {
+    id: 'reconciliation.read',
+    label: 'Reconciliation results',
+    screen: 'Reconciliation',
+    action: 'Read per-account drift results and unmatched states',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No reconciliation run/result route is registered; LedgerService.auditAccount is service-only (packages/db/src/ledger-service.ts)',
   },
   {
     id: 'access.matrix.read',

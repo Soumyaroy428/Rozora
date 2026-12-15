@@ -76,6 +76,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Wallet and ledger explorer readiness, precision and pagination contracts',
   },
   {
+    href: '/reconciliation',
+    label: 'Reconciliation',
+    shortLabel: 'Reconciliation',
+    description: 'Reconciliation readiness, drift audit model and matching-key contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

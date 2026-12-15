@@ -383,6 +383,29 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `ledger.read` is `unregistered`; readiness content is in
   `src/lib/ledger.ts`.
 
+## Reconciliation view (CP-101)
+
+- CP-101 requires backend reconciliation results/unmatched states if
+  available, never silently altering balances, with missing/mismatched
+  display tests. No reconciliation model, run, result store or read route
+  exists, so `/reconciliation` renders **no results or drift figures**.
+- Sole primitive: `LedgerService.auditAccount` (service-only, test callers
+  only) returns BigInt `cachedBalancePaise`, `computedEntriesSumPaise` and
+  `driftPaise`, throws `LEDGER_ACCOUNT_NOT_FOUND` for unknown accounts, and
+  performs no writes. No cron/job invokes it.
+- Balance safety verified: accounts are created/upserted at `0n`; the only
+  update increments by net delta inside `commitBalancedTransaction`.
+  `auditAccount` never fixes drift — corrections must be explicit balanced
+  transactions (CP-102 scope).
+- Matching is idempotency-key based only (`payin_<gateway>_<paymentId>`,
+  `escrow_hold_/escrow_refund_<shiftId>`, `shift_settlement_<bookingId>`,
+  `upi_payout_<key>`); unmatched states are not persisted anywhere.
+- Tests: zero-drift asserted in 3 places (escrow + concurrent ledger audits)
+  in CI; nonzero drift, missing-account and empty-account branches untested;
+  display tests blocked without an endpoint.
+- Registry entry `reconciliation.read` is `unregistered`; readiness content
+  is in `src/lib/reconciliation.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -422,6 +445,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/disputes/[disputeId]`      | Dispute evidence review readiness - no record read (CP-98)   |
 | `/payments`                  | Payment operations readiness - no admin records (CP-99)      |
 | `/ledger`                    | Wallet/ledger explorer readiness - no read API (CP-100)      |
+| `/reconciliation`            | Reconciliation readiness - no results API (CP-101)           |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

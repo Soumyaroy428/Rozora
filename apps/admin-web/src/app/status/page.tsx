@@ -92,6 +92,12 @@ const ADMIN_ROUTES = [
       'Ledger explorer readiness; no ADMIN ledger read, filter or pagination contract exists, so no entries are shown and nothing is mutated (CP-100).',
   },
   {
+    href: '/reconciliation',
+    label: 'Reconciliation view',
+    description:
+      'Reconciliation readiness; no backend run/result route exists and drift audit is service-only, so no results are shown and balances are never altered (CP-101).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',
