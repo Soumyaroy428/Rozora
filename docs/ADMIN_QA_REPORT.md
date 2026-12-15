@@ -220,6 +220,28 @@ Refresh only; worker-mobile has no socket/polling (notifications comment
 confirms no realtime transport). Integrating push (D27) is backend work:
 channel, auth, ordering and replay semantics do not exist to integrate with.
 
+## CP-114 file upload and document access
+
+Execution note: same local infra limits (CI suites are the execution
+evidence). The entire signed-URL surface is attendance selfies: no document
+upload/download flow exists for KYC documents, store media or anything else.
+
+| Stage              | Flow                                                   | Behaviour                                                                                                                            | Evidence                                                                  |
+| ------------------ | ------------------------------------------------------ | ------------------------------------------------------------------------------------------------------------------------------------ | ------------------------------------------------------------------------- |
+| Upload issuance    | WORKER `POST /api/v1/attendance/selfie-upload-url`     | Zod enum content type (jpeg/png/webp, default jpeg); key `attendance-selfies/<bookingId>/<uuid>.<ext>`; HMAC PUT signature, 120s TTL | `storage-service.test` in CI: worker 200, employer 403                    |
+| Upload execution   | Worker mobile PUTs the blob directly to the signed URL | No server-side receipt: nothing verifies the PUT, records size/type actually uploaded, or binds the key to the booking (see D21)     | Code trace (`attendance.tsx`); `verifySignedToken` callers are tests only |
+| Read issuance      | EMPLOYER/ADMIN `GET /selfie-read-url?objectKey=`       | Any key under `attendance-selfies/` is signed (300s GET) with **no booking-ownership check and no audit row**                        | `storage-service.test`: employer 200, worker 403; CP-97/CP-98             |
+| Token verification | `verifySignedToken` (test-only callers)                | Expiry checked **before** signature (403 `SIGNED_URL_EXPIRED`), then timing-safe HMAC compare (403 `INVALID_SIGNATURE`)              | `storage-service.test` + `security-audit.test` in CI                      |
+| Storage backend    | `private-storage.rozora.local` (hardcoded)             | Fictional host: no object store exists, so PUTs cannot succeed end-to-end today (D30)                                                | Code trace; R2 env keys unread (D5)                                       |
+| File limits        | — none —                                               | No size limit, no multipart handling, no bodyLimit override anywhere; content type is client-declared and never sniffed              | Grep: zero multipart/limit hits in server source                          |
+
+Type validation is declaration-only: the enum picks the extension and the
+client sets the PUT Content-Type header itself; bytes are never inspected,
+so any payload can be stored under an image key once a real backend exists.
+Expired/tampered links behave correctly at the verifier level (CI), but in
+production nothing would ever call the verifier. Mobile maps upload failures
+honestly (photo kept on screen, retry offered, 401 → session-expired path).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -259,6 +281,11 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 
 | D27 | Major | No realtime transport exists: no socket/SSE dependency, handler, emit site or client anywhere; `SOCKET_CORS_ORIGINS` configures HTTP CORS only, and the `SOCKET` notification channel is unwired intent. Push updates cannot be integrated frontend-only; needs a backend channel with auth, ordering and replay design. |
 | D28 | Minor | HTTP CORS allowlist regex permits any `*.vercel.app` origin and any `localhost` port with credentials enabled, far broader than the env allowlist suggests. Bearer-token auth limits the blast radius; review properly in CP-115 (security review). |
+
+| D29 | Major | Signed-URL verification is dead code in production: `verifySignedToken` has no non-test callers, and signed URLs point at a fictional host (`private-storage.rozora.local`). Expiry/tamper rejection is proven only in unit tests; no real upload or download can complete today. |
+| D30 | Major | Upload issuance is not booking-bound: any WORKER can mint a PUT URL for any bookingId (no ownership/existence check), and check-in accepts the resulting key unverified (D21). Bind issuance and check-in to the booking owner. |
+| D31 | Major | Selfie reads are unscoped and unaudited: EMPLOYER/ADMIN can sign any known `attendance-selfies/` key (cross-employer reads included) with no audit entry. Scope reads to the caller\u2019s bookings/stores and log access. |
+| D32 | Minor | No file-size limits or content sniffing anywhere: content type is a client-declared enum used for the extension, the PUT header is client-set, and Fastify runs with default body limits. When a real store lands, enforce max bytes + magic-byte validation server-side. |
 
 ## Live-vs-gated summary
 
