@@ -128,6 +128,12 @@ const ADMIN_ROUTES = [
       'Settings readiness; no settings endpoint exists and secrets/runtime config must never be edited in the browser, so no values or forms are shown (CP-106).',
   },
   {
+    href: '/admin-users',
+    label: 'Admin user and role management',
+    description:
+      'Admin user/role readiness; roles are immutable via API, so no list or grant controls are shown and escalation guards are documented (CP-107).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -261,6 +261,19 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/admin-users') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <circle cx="9" cy="8" r="3.5" stroke="currentColor" strokeWidth="1.6" />
+        <path
+          d="M3 20c0-3.3 2.7-6 6-6s6 2.7 6 6M16 5.2a3.5 3.5 0 0 1 0 6.1M21 20c0-3-1.8-5.4-4.4-5.8"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

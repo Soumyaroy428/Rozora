@@ -114,6 +114,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
       'Admin settings readiness, env inventory, validation and no-secret-editing guardrails',
   },
   {
+    href: '/admin-users',
+    label: 'Admin Users',
+    shortLabel: 'Admins',
+    description: 'Admin user/role readiness, assignment model, escalation guards and matrix tests',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

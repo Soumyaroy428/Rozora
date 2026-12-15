@@ -504,6 +504,25 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `settings.read` is `unregistered`; readiness content is in
   `src/lib/settings.ts`.
 
+## Admin user and role management (CP-107)
+
+- CP-107: implement only if supported, prevent escalation/self-lockout,
+  test role matrix + audit. Roles are **immutable via API**, so
+  `/admin-users` renders no user list or grant controls.
+- Assignment points only: OTP signup (`WORKER | EMPLOYER` — ADMIN excluded
+  by type) and seed provisioning (one fixture ADMIN). No `user.update`
+  touches `role`; no suspend writer (`suspendedUntil` enforced but never
+  written, CP-103).
+- Enforcement: `requireRole` over JWT claims (role signed at issuance;
+  refresh re-signs from DB — live tokens would stay stale after a DB role
+  change until refresh/re-login). Matrix covered by `rbac.test.ts`
+  (401/403/IDOR/owner-allow); `/permissions` is client-side classification.
+- Required guards documented: no self-service ADMIN, ADMIN-only caller,
+  no self-change, last-admin protection (load-bearing: seed has exactly one
+  ADMIN), token propagation, same-transaction audit (absent today, GAP-02).
+- Registry entries `adminUsers.read` + `roles.write` are `unregistered`;
+  readiness content is in `src/lib/admin-users.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -549,6 +568,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/audit`                     | Admin audit log readiness - no read API (CP-104, GAP-02)     |
 | `/notifications`             | Admin notifications readiness - pipeline unwired (CP-105)    |
 | `/settings`                  | Admin settings readiness - boot-time env only (CP-106)       |
+| `/admin-users`               | Admin user/role readiness - roles immutable (CP-107)         |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

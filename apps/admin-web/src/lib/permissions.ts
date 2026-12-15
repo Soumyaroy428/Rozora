@@ -40,6 +40,8 @@ export type AdminPermissionId =
   | 'audit.read'
   | 'notifications.read'
   | 'settings.read'
+  | 'adminUsers.read'
+  | 'roles.write'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -318,6 +320,30 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No settings endpoint exists; configuration is boot-time env only (server/api/src/config/env.ts)',
+  },
+  {
+    id: 'adminUsers.read',
+    label: 'Admin user directory',
+    screen: 'Admin User and Role Management',
+    action: 'List users/admins with roles and account status',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No admin user-list endpoint is registered; /me is self-only (server/api/src/routes/me.ts)',
+  },
+  {
+    id: 'roles.write',
+    label: 'Role assignment',
+    screen: 'Admin User and Role Management',
+    action: 'Grant/change/revoke roles and suspend accounts with self/last-admin guards and audit',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No role-change endpoint or writer exists; roles are assigned only at OTP signup (WORKER/EMPLOYER) and seed (ADMIN)',
   },
   {
     id: 'access.matrix.read',
