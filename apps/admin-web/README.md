@@ -284,6 +284,29 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
   `unregistered`; readiness content is in `src/lib/shift-detail.ts`; `/shifts`
   links to a placeholder detail route.
 
+## Attendance monitoring (CP-97)
+
+- CP-97 requires backend check-in/out and verification states without treating
+  raw location as proof. No HTTP attendance route exists for check-in,
+  check-out or disputes, and no ADMIN attendance read exists, so `/attendance`
+  renders **no rows, coordinates or freshness claims**.
+- `routes/attendance.ts` registers only selfie upload/read URLs and ignores
+  the injected `AttendanceService`. `checkIn/checkOut/openDispute/
+resolveDispute` are service-only, exercised by direct service tests and the
+  e2e journey.
+- Approved logic is server-side only: QR TOTP verify-and-consume
+  (`EXPIRED_QR_TOKEN`, `QR_TOKEN_REPLAYED`) and PostGIS `ST_DWithin` geofence
+  (`GEOFENCE_VIOLATION`). Only the computed `checkInDistanceM` is stored; raw
+  lat/lng are discarded and `checkInLocation`/`checkOutLocation` have no
+  writer.
+- `BookingStatus` includes CHECKED_IN/COMPLETED/DISPUTED; `NO_SHOW` and
+  dispute `UNDER_REVIEW` have no writer and must not be shown as reachable.
+- Freshness is blocked: no timestamped attendance payload or poll contract
+  exists, so no stale/live state can be honored. The selfie read route still
+  signs any known `attendance-selfies/` key without booking ownership or audit.
+- Registry entry `attendance.read` is `unregistered`; readiness content is in
+  `src/lib/attendance.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -318,7 +341,8 @@ OTP verification; every registered `/api/v1/admin/*` route is guarded by
 | `/workers/[workerId]`        | Worker profile/doc readiness — no record read (CP-93)        |
 | `/workers/[workerId]/review` | Worker decision readiness — no decision route (CP-94)        |
 | `/shifts`                    | Shift management readiness — no admin list/filters (CP-95)   |
-| `/shifts/[shiftId]`          | Shift detail/lifecycle readiness — no record read (CP-96)    |
+| `/shifts/[shiftId]`          | Shift detail/lifecycle readiness - no record read (CP-96)    |
+| `/attendance`                | Attendance monitoring readiness - no feed/freshness (CP-97)  |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

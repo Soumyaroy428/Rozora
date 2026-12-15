@@ -111,6 +111,20 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/attendance') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <circle cx="12" cy="12" r="8.5" stroke="currentColor" strokeWidth="1.6" />
+        <path
+          d="M12 7.5V12l3 2"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/employers') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

@@ -68,6 +68,12 @@ const ADMIN_ROUTES = [
       'Gated shift lifecycle/audit/intervention shell; no ADMIN detail or intervention route exists (CP-96).',
   },
   {
+    href: '/attendance',
+    label: 'Attendance monitoring',
+    description:
+      'Attendance monitoring readiness; check-in/out and disputes are service-only with no ADMIN read or freshness contract, so no rows are shown (CP-97).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

@@ -30,6 +30,7 @@ export type AdminPermissionId =
   | 'shifts.read'
   | 'shifts.detail.read'
   | 'shifts.intervene.write'
+  | 'attendance.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -187,6 +188,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN shift intervention route is registered; employer edit/cancel are owner-checked and cannot be used by ADMIN',
+  },
+  {
+    id: 'attendance.read',
+    label: 'Attendance monitoring',
+    screen: 'Attendance Monitoring',
+    action: 'Read check-in/out and QR/geofence verification states with freshness',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN attendance read or HTTP check-in/out route is registered; AttendanceService is service-only (server/api/src/routes/attendance.ts, services/attendance-service.ts)',
   },
   {
     id: 'access.matrix.read',

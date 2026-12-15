@@ -58,6 +58,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Shift directory readiness, lifecycle status and filter contracts',
   },
   {
+    href: '/attendance',
+    label: 'Attendance',
+    shortLabel: 'Attendance',
+    description: 'Attendance monitoring readiness, verification verdicts and freshness contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',
