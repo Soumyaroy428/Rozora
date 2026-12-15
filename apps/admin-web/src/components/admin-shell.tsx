@@ -217,6 +217,19 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/audit') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <rect x="5" y="3" width="14" height="18" rx="2" stroke="currentColor" strokeWidth="1.6" />
+        <path
+          d="M9 8h6M9 12h6M9 16h4"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

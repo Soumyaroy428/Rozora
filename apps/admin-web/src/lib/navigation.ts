@@ -94,6 +94,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Fraud/risk queue readiness, signal inventory and no-invention rules',
   },
   {
+    href: '/audit',
+    label: 'Audit Log',
+    shortLabel: 'Audit',
+    description: 'Admin audit log readiness, schema, writer coverage and pagination contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

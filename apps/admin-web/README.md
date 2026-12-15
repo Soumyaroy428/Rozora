@@ -447,6 +447,25 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `risk.read` is `unregistered`; readiness content is in
   `src/lib/risk.ts`.
 
+## Admin audit log (CP-104)
+
+- CP-104 requires actor/action/entity/timestamp/details from the backend,
+  no edit/delete, and pagination + access-control tests. No audit read
+  route exists (GAP-02, cited since CP-96), so `/audit` renders **no
+  entries and no controls**.
+- Schema: `AdminAuditLog` (actorId VarChar non-FK, actorType enum
+  ADMIN_USER/MCP_AGENT/SYSTEM_CRON, free-string action, nullable targetId,
+  Json metadata default `{}`, createdAt) — no `updatedAt`, **no index**.
+- Writers: exactly 3, all AttendanceService (BOOKING_COMPLETED,
+  DISPUTE_OPENED stamped SYSTEM_CRON for human actors; DISPUTE_RESOLVED
+  correct ADMIN_USER) — none writes metadata. Money, shifts, KYC/verify
+  decisions, sensitive reads and admin auth write nothing.
+- Immutability holds by absence: zero update/delete/upsert paths in code.
+  No test references `AdminAuditLog` at all; pagination unimplemented
+  everywhere (CP-100).
+- Registry entry `audit.read` is `unregistered`; readiness content is in
+  `src/lib/audit.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -489,6 +508,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/reconciliation`            | Reconciliation readiness - no results API (CP-101)           |
 | `/refunds`                   | Refund/adjustment readiness - no action API (CP-102)         |
 | `/risk`                      | Fraud/risk queue readiness - no flags exist (CP-103)         |
+| `/audit`                     | Admin audit log readiness - no read API (CP-104, GAP-02)     |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

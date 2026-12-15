@@ -110,6 +110,12 @@ const ADMIN_ROUTES = [
       'Risk queue readiness; the backend generates no flags, so no queue, scores or decisions are shown or invented (CP-103).',
   },
   {
+    href: '/audit',
+    label: 'Admin audit log',
+    description:
+      'Audit log readiness; no audit read route exists (GAP-02) and writers cover attendance only, so no entries are shown or mutated (CP-104).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

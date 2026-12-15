@@ -37,6 +37,7 @@ export type AdminPermissionId =
   | 'reconciliation.read'
   | 'refunds.write'
   | 'risk.read'
+  | 'audit.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -278,6 +279,19 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No risk flag generation, queue or review route exists; reliabilityScore is service-internal (server/api/src/services/attendance-service.ts)',
+  },
+  {
+    id: 'audit.read',
+    label: 'Admin audit log',
+    screen: 'Admin Audit Log',
+    action:
+      'Read audit entries (actor, action, target, metadata, timestamp) with filters and pagination',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No audit read route is registered; AdminAuditLog is written only by AttendanceService (server/api/src/services/attendance-service.ts)',
   },
   {
     id: 'access.matrix.read',
