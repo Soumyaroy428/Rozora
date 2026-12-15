@@ -70,6 +70,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Payment operations readiness, provider references and exposure policy',
   },
   {
+    href: '/ledger',
+    label: 'Ledger',
+    shortLabel: 'Ledger',
+    description: 'Wallet and ledger explorer readiness, precision and pagination contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

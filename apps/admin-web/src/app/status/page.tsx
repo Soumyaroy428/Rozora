@@ -86,6 +86,12 @@ const ADMIN_ROUTES = [
       'Payment operations readiness; no ADMIN payment read exists, so no records or provider references are shown (CP-99).',
   },
   {
+    href: '/ledger',
+    label: 'Wallet and ledger explorer',
+    description:
+      'Ledger explorer readiness; no ADMIN ledger read, filter or pagination contract exists, so no entries are shown and nothing is mutated (CP-100).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

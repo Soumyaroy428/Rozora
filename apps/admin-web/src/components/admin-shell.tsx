@@ -159,6 +159,19 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/ledger') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M6 3h12v18l-2-1.5L14 21l-2-1.5L10 21l-2-1.5L6 21V3z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M9 8h6M9 12h6" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

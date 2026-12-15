@@ -33,6 +33,7 @@ export type AdminPermissionId =
   | 'shifts.intervene.write'
   | 'attendance.read'
   | 'payments.read'
+  | 'ledger.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -226,6 +227,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN payment read route is registered; wallet/topup are EMPLOYER-only and webhooks are gateway-facing (server/api/src/routes/wallet.ts, webhooks.ts)',
+  },
+  {
+    id: 'ledger.read',
+    label: 'Wallet and ledger explorer',
+    screen: 'Wallet and Ledger Explorer',
+    action: 'Read ledger accounts, transactions and entries with filters and pagination',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN ledger read route is registered; wallet balances are EMPLOYER-only and LedgerService is service-only (server/api/src/routes/wallet.ts, packages/db/src/ledger-service.ts)',
   },
   {
     id: 'access.matrix.read',

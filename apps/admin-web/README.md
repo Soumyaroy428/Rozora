@@ -360,6 +360,29 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `payments.read` is `unregistered`; readiness content is in
   `src/lib/payments.ts`.
 
+## Wallet and ledger explorer (CP-100)
+
+- CP-100 requires ledger entries/references/filters without frontend
+  mutation, plus pagination and amount-precision tests. No ADMIN ledger
+  read route exists and **no route implements pagination or filters**, so
+  `/ledger` renders no entries, balances or controls.
+- HTTP surface: EMPLOYER-only balances (`GET /api/v1/employer/wallet`) and
+  top-up (`POST /api/v1/wallet/topup` — mapping doc wrongly lists
+  `/api/v1/employer/wallet/topup`). `LedgerService.commitBalancedTransaction`
+  / `auditAccount` are service-only; no mutation route exists, so read-only
+  is satisfied by absence.
+- Model: 6 `AccountType` values (EMPLOYER_WALLET, ESCROW_HOLD,
+  WORKER_PAYABLE, PLATFORM_REVENUE, GST_PAYABLE, BANK_SETTLEMENT) and 5
+  `ReferenceType` values (WALLET_TOPUP, SHIFT_ESCROW, SHIFT_SETTLEMENT,
+  UPI_PAYOUT, REFUND) — future filter candidates, not shipped filters.
+- Precision gap: storage/service arithmetic is BigInt (balanced sum, no zero
+  entries, idempotent replay), but `getEmployerBalances` returns
+  `Number(balancePaise)` — lossy above 2^53-1. Future DTOs must serialize
+  paise as strings. Pagination tests: none exist (no endpoint); the
+  `(accountId, createdAt)` index is not a contract.
+- Registry entry `ledger.read` is `unregistered`; readiness content is in
+  `src/lib/ledger.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -398,6 +421,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/attendance`                | Attendance monitoring readiness - no feed/freshness (CP-97)  |
 | `/disputes/[disputeId]`      | Dispute evidence review readiness - no record read (CP-98)   |
 | `/payments`                  | Payment operations readiness - no admin records (CP-99)      |
+| `/ledger`                    | Wallet/ledger explorer readiness - no read API (CP-100)      |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
