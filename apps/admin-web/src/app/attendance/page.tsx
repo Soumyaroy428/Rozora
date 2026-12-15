@@ -182,7 +182,7 @@ export default function AttendanceMonitoringPage() {
                       <code className="text-xs font-semibold text-slate-800">{entry.status}</code>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
-                      {entry.meaning} <span className="text-slate-400">({entry.writtenBy})</span>
+                      {entry.meaning} <span className="text-slate-500">({entry.writtenBy})</span>
                     </td>
                   </tr>
                 ))}
@@ -204,7 +204,7 @@ export default function AttendanceMonitoringPage() {
                       <code className="text-xs font-semibold text-slate-800">{entry.status}</code>
                     </td>
                     <td className="px-4 py-3 text-xs text-slate-600">
-                      {entry.meaning} <span className="text-slate-400">({entry.writtenBy})</span>
+                      {entry.meaning} <span className="text-slate-500">({entry.writtenBy})</span>
                     </td>
                   </tr>
                 ))}

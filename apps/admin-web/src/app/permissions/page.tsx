@@ -56,7 +56,7 @@ export default function AdminPermissionsPage() {
                         Route not registered
                       </span>
                     ) : (
-                      <span className="text-xs text-slate-400">No API call</span>
+                      <span className="text-xs text-slate-500">No API call</span>
                     )}
                   </td>
                   <td className="px-4 py-3">

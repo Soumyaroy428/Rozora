@@ -543,7 +543,7 @@ export function LiveOperations() {
                     {capability.endpoint ? (
                       <code className="text-xs text-slate-700">{capability.endpoint}</code>
                     ) : (
-                      <span className="text-xs text-slate-400">Not registered</span>
+                      <span className="text-xs text-slate-500">Not registered</span>
                     )}
                   </td>
                   <td className="px-4 py-3">
@@ -552,7 +552,7 @@ export function LiveOperations() {
                         {capability.requiredRole}
                       </code>
                     ) : (
-                      <span className="text-xs text-slate-400">—</span>
+                      <span className="text-xs text-slate-500">—</span>
                     )}
                   </td>
                   <td className="max-w-xs px-4 py-3 text-xs text-slate-600">

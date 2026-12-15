@@ -264,6 +264,30 @@ reports (D33-D36) plus previously recorded items.
 | Security headers          | Admin `next.config.ts` sets only `reactStrictMode` + `poweredByHeader: false`; no CSP/HSTS headers (hosting-dependent)                                                                                                                                                                                    | API uses `@fastify/helmet` defaults. Add explicit frontend headers at deploy review                                                                                                                        |
 | Dependency vulns          | `pnpm audit`: 0 critical, 28 high, 10 moderate. Highs cluster in build-time/transitive tooling (postcss, image-size, tar, minimatch/glob, decode-uri-component, effect) plus one runtime-relevant item: **zod** (memory exhaustion on oversized constrained collections — input payloads are small today) | Remediation is lockfile upgrades (owner decision); no frontend code change can fix transitive advisories                                                                                                   |
 
+## CP-116 accessibility review
+
+Scope: admin-web. Automated baseline (Lighthouse on `/dashboard`, desktop):
+accessibility 96 before fixes, **100 after** (best-practices and SEO 100 both
+runs; performance not scored). Verified live in-browser: drawer focus trap
+moves focus to Close on open and returns it to the menu button on Escape;
+landmark labels and toggle states read correctly.
+
+| Area                    | Verdict                                                                                                                                                                                                                                                                                                                                                            |
+| ----------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Keyboard navigation     | PASS with fixes: sidebar links are native anchors, drawer traps Tab and closes on Escape, user menu closes on Escape/outside click with focus return. Fixed: sidebar/drawer nav landmarks now share `aria-label="Admin navigation"`, and closing the drawer (Escape, backdrop, Close, route change) returns focus to the hamburger instead of dropping it to body. |
+| Focus visibility        | PASS: global `:focus-visible` outline plus per-control teal rings/focus styles throughout.                                                                                                                                                                                                                                                                         |
+| Labels                  | PASS: the only raw input in the app lives in `TextField` (explicit `htmlFor`/`id`, with `aria-invalid` and `aria-describedby` wired). Fixed: the error paragraph now also carries `role="alert"` so failures announce immediately, not only on focus.                                                                                                              |
+| Contrast                | FAIL fixed: 12 text instances used `text-slate-400` (~2.5:1, fails AA for small text) across shell, dashboard, live, attendance, permissions and status. All moved to `text-slate-500` (~4.8:1); Lighthouse color-contrast cleared, accessibility 96 → 100. (Decorative slate-400 icons unchanged.)                                                                |
+| Touch targets           | PASS with fix: primary buttons are 40px+; sidebar Sign out bumped from ~26px to ~32px height (`px-2.5 py-1.5`). Residual small targets are dense table-adjacent text links/buttons in readiness matrices — desktop-first console; revisit in CP-117 device testing.                                                                                                |
+| Screen-reader semantics | PASS: breadcrumb `aria-current`, drawer `role=dialog` + `aria-modal`, menu `aria-haspopup/expanded/controls`, decorative SVGs `aria-hidden`, ErrorBanner `role=alert`, SuccessBanner + loading `role=status`, live region mirrors connection state, tables use real `th` scope-less headers (all above the fold in the accessibility tree).                        |
+| Reduced motion          | PASS with fix: existing global media query already collapses animation/transition durations; added `scroll-behavior: auto` under the same query so smooth scrolling cannot fight the preference. Only motion in the app is pulses/transitions.                                                                                                                     |
+| Error announcements     | PASS with fix: ErrorBanner is `role=alert`; field errors now `role=alert` too; live connection described in an `sr-only` aria-live region.                                                                                                                                                                                                                         |
+
+Net code changes: `admin-shell.tsx` (nav labels, focus return, sign-out
+target), `form-controls.tsx` (alert role), `globals.css` (scroll behaviour),
+and the slate-400 → slate-500 sweep in 6 files. Typecheck, ESLint, build and
+Prettier all green; keyboard flow re-verified in browser after the fix.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.

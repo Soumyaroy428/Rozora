@@ -41,7 +41,7 @@ export function TextField({
         {...props}
       />
       {error && (
-        <p id={`${id}-error`} className="text-xs font-medium text-red-600">
+        <p id={`${id}-error`} role="alert" className="text-xs font-medium text-red-600">
           {error}
         </p>
       )}

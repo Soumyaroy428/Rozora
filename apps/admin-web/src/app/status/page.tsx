@@ -238,7 +238,7 @@ export default function AdminStatusPage() {
             >
               <div className="font-semibold text-teal-800">{route.label}</div>
               <div className="mt-1 text-xs text-slate-600">{route.description}</div>
-              <div className="mt-2 font-mono text-xs text-slate-400">{route.href}</div>
+              <div className="mt-2 font-mono text-xs text-slate-500">{route.href}</div>
             </Link>
           ))}
         </div>

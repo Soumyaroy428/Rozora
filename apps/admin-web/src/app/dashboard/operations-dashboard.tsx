@@ -276,7 +276,7 @@ export function OperationsDashboard() {
                         {metric.method} {metric.endpoint}
                       </code>
                     ) : (
-                      <span className="text-xs text-slate-400">Not registered</span>
+                      <span className="text-xs text-slate-500">Not registered</span>
                     )}
                   </td>
                   <td className="px-4 py-3">

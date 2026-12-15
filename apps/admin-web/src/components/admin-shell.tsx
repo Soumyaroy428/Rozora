@@ -362,17 +362,20 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
   const [drawerOpen, setDrawerOpen] = useState(false);
   const drawerRef = useRef<HTMLDivElement>(null);
   const closeButtonRef = useRef<HTMLButtonElement>(null);
+  const menuButtonRef = useRef<HTMLButtonElement>(null);
+  const wasOpenRef = useRef(false);
 
-  useEffect(() => {
+  function closeDrawer() {
     setDrawerOpen(false);
-  }, [pathname]);
+    menuButtonRef.current?.focus();
+  }
 
   useEffect(() => {
     if (!drawerOpen) return;
 
     function onKeyDown(event: KeyboardEvent) {
       if (event.key === 'Escape') {
-        setDrawerOpen(false);
+        closeDrawer();
         return;
       }
       if (event.key !== 'Tab' || !drawerRef.current) return;
@@ -403,6 +406,21 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       document.removeEventListener('keydown', onKeyDown);
     };
   }, [drawerOpen]);
+
+  useEffect(() => {
+    if (drawerOpen) {
+      wasOpenRef.current = true;
+      return;
+    }
+    if (wasOpenRef.current) {
+      wasOpenRef.current = false;
+      menuButtonRef.current?.focus();
+    }
+  }, [drawerOpen, pathname]);
+
+  useEffect(() => {
+    setDrawerOpen(false);
+  }, [pathname]);
 
   if (pathname === '/sign-in') {
     return <>{children}</>;
@@ -437,8 +455,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           </Link>
         </div>
 
-        <nav className="flex-1 overflow-y-auto p-3">
-          <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+        <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto p-3">
+          <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
             Operations
           </p>
           <NavLinks />
@@ -456,7 +474,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 </span>
                 <div className="min-w-0">
                   <div className="truncate text-sm font-semibold text-slate-900">{displayName}</div>
-                  <div className="truncate font-mono text-[11px] text-slate-400">{user?.phone}</div>
+                  <div className="truncate font-mono text-[11px] text-slate-500">{user?.phone}</div>
                 </div>
               </div>
               <div className="mt-2 flex items-center justify-between gap-2">
@@ -464,7 +482,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                 <button
                   type="button"
                   onClick={signOut}
-                  className="rounded-md px-2 py-1 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700"
+                  className="rounded-md px-2.5 py-1.5 text-xs font-semibold text-slate-600 hover:bg-white hover:text-slate-900 focus:outline-none focus:ring-2 focus:ring-teal-700"
                 >
                   Sign out
                 </button>
@@ -478,7 +496,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               Admin sign in
             </Link>
           )}
-          <p className="mt-3 text-[11px] text-slate-400">Rozora Ops &amp; Trust Console</p>
+          <p className="mt-3 text-[11px] text-slate-500">Rozora Ops &amp; Trust Console</p>
         </div>
       </aside>
 
@@ -487,7 +505,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
           <button
             type="button"
             aria-label="Close navigation"
-            onClick={() => setDrawerOpen(false)}
+            onClick={closeDrawer}
             className="absolute inset-0 cursor-default bg-slate-900/40"
           />
           <div
@@ -509,7 +527,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               <button
                 ref={closeButtonRef}
                 type="button"
-                onClick={() => setDrawerOpen(false)}
+                onClick={closeDrawer}
                 aria-label="Close navigation"
                 className="rounded-md border border-slate-200 px-2.5 py-1.5 text-sm font-semibold text-slate-700 hover:bg-slate-100 focus:outline-none focus:ring-2 focus:ring-teal-700"
               >
@@ -517,8 +535,8 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
               </button>
             </div>
 
-            <nav className="flex-1 overflow-y-auto p-3">
-              <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-400">
+            <nav aria-label="Admin navigation" className="flex-1 overflow-y-auto p-3">
+              <p className="px-3 pt-2 pb-2 text-[11px] font-semibold uppercase tracking-wider text-slate-500">
                 Operations
               </p>
               <NavLinks onNavigate={() => setDrawerOpen(false)} />
@@ -537,7 +555,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
                     <div className="truncate text-sm font-semibold text-slate-900">
                       {displayName}
                     </div>
-                    <div className="truncate font-mono text-[11px] text-slate-400">
+                    <div className="truncate font-mono text-[11px] text-slate-500">
                       {user?.phone}
                     </div>
                   </div>
@@ -560,6 +578,7 @@ export function AdminShell({ children }: { children: React.ReactNode }) {
       <div className="flex min-w-0 flex-1 flex-col">
         <header className="sticky top-0 z-30 flex h-16 items-center gap-3 border-b border-slate-200 bg-white/95 px-4 backdrop-blur sm:px-6">
           <button
+            ref={menuButtonRef}
             type="button"
             aria-label="Open navigation"
             aria-expanded={drawerOpen}
