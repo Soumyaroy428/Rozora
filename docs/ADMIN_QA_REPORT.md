@@ -114,6 +114,38 @@ non-atomic publish with an unused client idempotency key (D14), a required
 claim header the service ignores (D15), float money math in publish pricing
 (D16), and no employer roster (D17).
 
+## CP-111 attendance lifecycle integration
+
+Execution note: same local infra limits as CP-110 (no running Postgres/Redis),
+so live execution evidence is the CI suites (`qr-service.test`,
+`attendance-service.test`, `security-audit.test`, e2e journey — the journey
+uses HTTP qr-seed/selfie URLs with in-process service check-in/out) plus code
+trace. Per the checkpoint guide, conflicting QR rules are documented, not
+resolved.
+
+| Stage               | Actor / endpoint                                        | Behaviour                                                                                                        | Evidence                                                                        |
+| ------------------- | ------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
+| QR issuance         | EMPLOYER `GET /api/v1/employer/stores/:storeId/qr-seed` | Returns current 30s TOTP code, `stepSeconds: 30`, `expiresAt` at next boundary; ownership asserted twice         | `qr-service.test` in CI: 200 without secret leak; other-employer and worker 403 |
+| Display             | Employer web stores page                                | Renders the code as **text digits** (card + fullscreen), own 30s countdown, refetch at zero; `expiresAt` ignored | Code trace (no QR image rendered anywhere)                                      |
+| Scan / entry        | Worker mobile attendance                                | Camera scan via `extractQrToken` (bare code, URL params, or embedded digits) or typed 6-digit entry              | Code trace (`src/lib/qrScan.ts`, CP-72)                                         |
+| Backend validation  | `AttendanceService.checkIn` (service only)              | Owner-only 403, CONFIRMED-only 409, QR verify+consume, PostGIS geofence, stores time/distance/selfie key         | `attendance-service.test` + e2e journey in CI                                   |
+| Expiry              | `QrService.verifyAndConsumeQrToken`                     | TOTP period 30s with ±1 step tolerance (validity up to ~90s); invalid → 422 `EXPIRED_QR_TOKEN`                   | `qr-service.test` in CI (expired case)                                          |
+| Replay protection   | Redis `qr:used:<bookingId>:<token>` NX, EX 90s          | Second use of the same token for the same booking → 422 `QR_TOKEN_REPLAYED`                                      | `qr-service.test` in CI (replay case)                                           |
+| Check-out           | `AttendanceService.checkOut` (service only)             | CHECKED_IN-only 409 otherwise; sets `COMPLETED` + `checkOutAt`, reliability +0.1, audit row                      | `attendance-service.test` + e2e in CI                                           |
+| Employer visibility | Employer web + selfie read URL                          | No attendance list endpoint; selfie read signs any known `attendance-selfies/` key (CP-97 gap)                   | Code trace; CP-97/CP-98                                                         |
+| Admin visibility    | Admin `/attendance`                                     | Gated readiness page only (CP-97)                                                                                | Browser-verified CP-97/CP-108                                                   |
+
+Conflicting QR rules (recorded, deliberately unresolved): the flow is named
+and messaged as QR everywhere, but the employer surface renders **text
+digits only** — there is no scannable QR payload — while the worker camera
+path (`extractQrToken`) permissively accepts bare codes, URL parameters or
+embedded digits, masking the mismatch. Manual typing is the only guaranteed
+path today. Mobile check-in/out POST to routes that do not exist yet and
+handle the 404 honestly ("server endpoint not live", prep kept, nothing
+marked locally). Resolution needs a product decision: render a real QR
+encoding of the bare code (and pin the payload format), or rename the flow
+to a rotating store code with manual entry.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -139,6 +171,11 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D15 | Minor | Claim route requires an Idempotency-Key header that `claimShift` never receives or uses; dedup actually relies on the Redis lock, overlap 409 and the `(shiftId, workerId)` unique constraint. Align the contract with the mechanism. |
 | D16 | Minor | Publish pricing uses float money math: fractional `durationHours`, fee/GST computed via `Number(BigInt)` with rounding. Paise boundary errors are possible; same class as the CP-100 narrowing gap. Price in integer/BigInt arithmetic. |
 | D17 | Minor | No employer roster endpoint: employers see `slotsFilled`/status counts but never who claimed (no bookings include on the employer list), and the nearby DTO narrows wages via `Number()` and omits fee/GST/status, so the three views of one shift diverge undocumented. |
+
+| D18 | Major | No check-in/check-out HTTP routes exist (`AttendanceService` is unwired in routes, CP-97). Worker mobile POSTs to them and degrades honestly on 404, but the attendance lifecycle cannot complete over HTTP today — only in-process service calls (tests/e2e) exercise it. Register the routes with the verified service rules. |
+| D19 | Major | QR display/scan conflict (unresolved per CP-111 guide): employer renders the rotating code as text only, worker camera expects a scannable payload, and `extractQrToken` permissiveness hides the mismatch. Needs an approved payload-format decision before either side changes. |
+| D20 | Minor | Expiry clocks can drift: employer countdown restarts at each fetch and ignores the server `expiresAt` boundary, and the 30s period is defined twice (`TOTP_STEP_SECONDS` server-side, `QR_TOTP_PERIOD_SECONDS` in constants). The ±1-step tolerance absorbs this today; single-source the period and honour `expiresAt`. |
+| D21 | Major | Check-in stores the client-supplied `selfieObjectKey` unverified — no existence, ownership or namespace check against the signed-upload flow, and the selfie read URL signs any known key without booking ownership or audit (CP-97). Bind keys to booking/worker at upload and verify at check-in; scope and audit reads. |
 
 ## Live-vs-gated summary
 
