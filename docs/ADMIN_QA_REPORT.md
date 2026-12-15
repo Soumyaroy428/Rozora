@@ -85,6 +85,35 @@ CI state at QA time: pushed through CP-104 (`9d9905c`, run in progress); CP-102 
 - **Employer app — FAIL (client gate, D12).** No-session correctly redirects to `/login`, but a seeded **WORKER session renders the full Employer Dashboard shell** (browser-verified): the login flow never checks the returned role equals `EMPLOYER`. Server-side `requireRole('EMPLOYER')` still 403s the data calls, so impact is UX confusion, not privilege gain.
 - **Worker mobile — SUSPECT (code review).** Sign-in saves tokens and enters the tab shell without a visible role assertion; `restoreSession` validates via `/me` but does not assert `role === 'WORKER'`. Same fix class as D12. Not run live (no emulator this session).
 
+## CP-110 cross-app shift lifecycle
+
+Execution note: the lifecycle needs Postgres + Redis. Locally the PostgreSQL 18
+service exists but its server is not running (`pg_ctl start` fails on a stale
+postmaster; port 5432 closed), there is no Redis binary, and the Docker daemon
+is down — so no live local run was possible. Evidence below is the CI
+actual-API suites (`.github/workflows/ci.yml` provisions Postgres + Redis
+services; green through CP-106 at QA time) plus a full code trace. The
+employer-web publish form exists in code (dashboard create-shift form,
+validated by `createShiftFormSchema`); worker-mobile could not be run here.
+
+| Step                | Actor    | Endpoint                                                               | State consistency                                                                                                           | Evidence                                                                                 |
+| ------------------- | -------- | ---------------------------------------------------------------------- | --------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------- |
+| Publish             | EMPLOYER | `POST /api/v1/shifts` (Idempotency-Key header required)                | Shift `OPEN`, `slotsFilled 0`; escrow held first under `escrow_hold_<shiftId>`                                              | `shifts.test.ts` in CI: 47080 paise hold, edit, cancel-refund; 402 insufficient          |
+| Discover            | WORKER   | `GET /api/v1/shifts/nearby?lat&lng&radiusKm`                           | `OPEN` + future + within `ST_DWithin` radius; optional roleCategory and timetable exclusion; ordered by start then distance | `discovery.test.ts` in CI: radius in/out, conflict exclusion                             |
+| Apply (claim)       | WORKER   | `POST /api/v1/shifts/:shiftId/claim` (Idempotency-Key header required) | Booking `CONFIRMED`; `slotsFilled++`; `FILLED` at capacity; Redis lock + `FOR UPDATE` transaction                           | `booking-stampede.test.ts` in CI: exactly 1 of 50 claims a 1-slot shift; KYC 403 covered |
+| Assign by employer  | EMPLOYER | — none —                                                               | The worker claim **is** the assignment mechanism; "assigned worker" in attendance errors means the claim holder             | Zero assign endpoints in routes/services (grep)                                          |
+| Employer sees claim | EMPLOYER | `GET /api/v1/employer/shifts`                                          | `slotsFilled` + status (`FILLED`) only; no roster of who claimed (D17)                                                      | Code trace of `listEmployerShifts` (ShiftDto only)                                       |
+| Worker sees booking | WORKER   | `GET /api/v1/bookings`                                                 | Own bookings with shift summary (title, times, wage, store) newest-first                                                    | Code trace of `listWorkerBookings`                                                       |
+| Worker cancel       | WORKER   | `POST /api/v1/bookings/:bookingId/cancel`                              | Booking `CANCELLED`, `slotsFilled--`, `FILLED` → `OPEN`, all in one transaction                                             | Code trace; branch untested (no test references it)                                      |
+| Employer cancel     | EMPLOYER | `POST /api/v1/shifts/:shiftId/cancel`                                  | Shift `CANCELLED` + full-hold refund; **bookings are not cascaded** (D13)                                                   | `shifts.test.ts` happy path in CI; zero booking references in `cancelShift`              |
+
+Consistency verdict: happy-path lifecycle is consistent where tested (publish
+hold, discovery radius, stampede-safe claim, cancel refund — all CI-green).
+The seams are at the joins: employer cancel orphaning bookings (D13),
+non-atomic publish with an unused client idempotency key (D14), a required
+claim header the service ignores (D15), float money math in publish pricing
+(D16), and no employer roster (D17).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -104,6 +133,12 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D11 | Minor    | At QA time CP-105 (`f338ba8`), CP-106 (`81bb732`) and CP-107 (`47690a5`) were committed locally but unpushed, so they had no CI signal. Push before relying on their gates.                                                                                                                                                                 |
 
 | D12 | Major | Employer web (and by code review worker mobile) accept any returned session without verifying role client-side: a WORKER session renders the Employer Dashboard shell (CP-109 browser-verified). Server enforcement still prevents data access, but wrong-role users land in the wrong app shell. Fix: assert role after OTP verify (admin-app pattern), clear session and error otherwise. |
+
+| D13 | Major | Employer shift cancel does not cascade bookings: shift becomes `CANCELLED` with a full-hold refund while its bookings stay `CONFIRMED`, and attendance check-in never re-checks shift status. Orphaned bookings remain actionable. Cascade-cancel bookings in the same transaction and test it. |
+| D14 | Major | Publish is non-atomic and its client Idempotency-Key is unused: escrow hold commits before `shift.create` with no compensating release on failure, and duplicate publishes double-hold. Wire the key through the service or drop the requirement; add compensation. |
+| D15 | Minor | Claim route requires an Idempotency-Key header that `claimShift` never receives or uses; dedup actually relies on the Redis lock, overlap 409 and the `(shiftId, workerId)` unique constraint. Align the contract with the mechanism. |
+| D16 | Minor | Publish pricing uses float money math: fractional `durationHours`, fee/GST computed via `Number(BigInt)` with rounding. Paise boundary errors are possible; same class as the CP-100 narrowing gap. Price in integer/BigInt arithmetic. |
+| D17 | Minor | No employer roster endpoint: employers see `slotsFilled`/status counts but never who claimed (no bookings include on the employer list), and the nearby DTO narrows wages via `Number()` and omits fee/GST/status, so the three views of one shift diverge undocumented. |
 
 ## Live-vs-gated summary
 
