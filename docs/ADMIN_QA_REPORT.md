@@ -77,6 +77,14 @@ CI state at QA time: pushed through CP-104 (`9d9905c`, run in progress); CP-102 
 - Unauthenticated: gated to sign-in, protected content hidden, session absent.
 - WORKER session: rejected, session cleared from storage, protected content hidden (verified on `/audit` and `/ledger`).
 
+## CP-109 identity and role flows (cross-app)
+
+- **Server role binding — PASS (code + CI tests).** OTP signup accepts only `WORKER | EMPLOYER` (ADMIN rejected; covered by `auth.test.ts`), and `verifyOtp` returns the **existing** user for a known phone, ignoring the requested role — first registration wins, so re-signing-up with a different role cannot escalate or switch identity. New phones are created with the challenge role. Role is embedded in JWT claims at sign-in and re-signed from the DB row on refresh; `requireRole` 401/403 matrix is covered by `rbac.test.ts`.
+- **Storage isolation — PASS.** Admin web: `rozora_admin_session` (origin-scoped localStorage). Employer web: separate key `rozora_employer_session` on its own origin; browser-verified that neither origin exposes the other's key. Worker mobile: `expo-secure-store` only (`rozora_access_token` / `rozora_refresh_token`, never AsyncStorage). Worker web has no auth at all (landing/download pages only).
+- **Admin app — PASS (live).** EMPLOYER and WORKER sessions are rejected against `/me` + admin ping and cleared (browser-verified, including CP-109 EMPLOYER case).
+- **Employer app — FAIL (client gate, D12).** No-session correctly redirects to `/login`, but a seeded **WORKER session renders the full Employer Dashboard shell** (browser-verified): the login flow never checks the returned role equals `EMPLOYER`. Server-side `requireRole('EMPLOYER')` still 403s the data calls, so impact is UX confusion, not privilege gain.
+- **Worker mobile — SUSPECT (code review).** Sign-in saves tokens and enters the tab shell without a visible role assertion; `restoreSession` validates via `/me` but does not assert `role === 'WORKER'`. Same fix class as D12. Not run live (no emulator this session).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -94,6 +102,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D9  | Minor    | Audit fidelity: domain coverage (money, shifts, KYC decisions, sensitive reads, admin auth) writes no audit rows; the three existing writers omit metadata entirely.                                                                                                                                                                        |
 | D10 | Minor    | Local repo-wide `prettier --check .` flags 12 files (4 generated `next-env.d.ts`, 5 Android build artifacts, 2 worker-mobile stores, 1 `.github` script) due to CRLF/generated-file noise on this Windows checkout. CI (LF checkout) is green; admin-scoped format checks pass. Re-verify on a clean LF tree if this ever blocks a release. |
 | D11 | Minor    | At QA time CP-105 (`f338ba8`), CP-106 (`81bb732`) and CP-107 (`47690a5`) were committed locally but unpushed, so they had no CI signal. Push before relying on their gates.                                                                                                                                                                 |
+
+| D12 | Major | Employer web (and by code review worker mobile) accept any returned session without verifying role client-side: a WORKER session renders the Employer Dashboard shell (CP-109 browser-verified). Server enforcement still prevents data access, but wrong-role users land in the wrong app shell. Fix: assert role after OTP verify (admin-app pattern), clear session and error otherwise. |
 
 ## Live-vs-gated summary
 
