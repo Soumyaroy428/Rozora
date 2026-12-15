@@ -1,0 +1,114 @@
+# Admin App Integration QA Report (CP-108)
+
+- **Date:** 2026-12-15
+- **Scope:** CP-108 integration QA over the admin surfaces built in CP-82 to CP-107: admin login, employer review, worker KYC review, shift monitoring, attendance review, ledger, reconciliation, audit log, plus payments, refunds, risk, notifications, settings, admin users, dashboard, live overview, map, permissions and status.
+- **Verdict:** PASS for honest gated readiness — every surface renders its verified state with zero console errors and zero fabricated data. FAIL (blocked, backend-side) for live domain functionality: almost every domain capability has no ADMIN API to call. No P0 frontend defects were found.
+
+## Environment and method
+
+- Runtime: production build (`next build`) served by `next start` on port 3101, against a local mock API on port 4000 implementing only the three registered envelopes: `/api/v1/health`, `/api/v1/me` (role-switchable) and `/api/v1/admin/ping`. This mirrors the per-checkpoint browser verification used since CP-83.
+- Browser checks read visible DOM text (`innerText` on `main`), never raw HTML, so server-flight payloads cannot produce false positives.
+- Local Postgres (5432) and Redis (6379) are not running and the Docker daemon is unavailable, so DB-backed test suites cannot execute on this machine. CI is authoritative for those suites; local results below state exactly what ran here.
+
+## Gates
+
+| Gate                    | Scope                                                | Result                                                                    |
+| ----------------------- | ---------------------------------------------------- | ------------------------------------------------------------------------- |
+| Format                  | admin-web sources, README, progress ledger           | PASS                                                                      |
+| Format                  | repo root `prettier --check .`                       | 12 files flagged locally (see D10); CI format job green on pushed commits |
+| Typecheck               | `@rozora/app-admin-web` (`tsc --noEmit`)             | PASS                                                                      |
+| Lint                    | `eslint apps/admin-web`                              | PASS                                                                      |
+| Build                   | admin-web production build                           | PASS (26 app routes incl. dynamic detail/review routes)                   |
+| Unit tests              | `@rozora/validators` (DB-free)                       | PASS (4/4)                                                                |
+| Unit/integration suites | `@rozora/db`, server API (Postgres + Redis required) | Not runnable locally; CI authoritative                                    |
+
+CI state at QA time: pushed through CP-104 (`9d9905c`, run in progress); CP-102 (`10195ef`) and CP-103 (`21b2e28`) green. CP-105 to CP-107 were local-only at QA time and need a push for CI signal (see D11).
+
+## Area results
+
+### Admin login — PASS (live shell)
+
+- `/sign-in` renders the OTP form (inputs present, OTP copy present).
+- With a server-confirmed ADMIN session (mock `/me` + admin ping), the shell loads and `/dashboard` shows live mock-backed metrics: dependencies ok/up/up, admin API reachable with measured round-trip, metric coverage 2 of 6.
+- Unauthenticated access is gated to sign-in; a WORKER session is rejected and cleared (see Denials).
+
+### Employer review — PASS (gated)
+
+- `/employers`, `/employers/[employerId]` (UUID and malformed IDs) render the readiness shell: no rows, no document/history values, no requests. Invalid-ID handling verified.
+
+### Worker KYC review — PASS (gated)
+
+- `/workers`, `/workers/[workerId]`, `/workers/[workerId]/review` render gated shells: no profile values, document URLs, decision controls or requests.
+
+### Shift monitoring — PASS (gated, deep link verified)
+
+- `/shifts` readiness page links to the placeholder detail shell; `/shifts/[shiftId]` renders lifecycle/audit/intervention matrices with UUID-shape checks and no controls or requests.
+
+### Attendance review — PASS (gated, deep link verified)
+
+- `/attendance` renders the monitoring readiness page (no rows, coordinates or freshness claims).
+- `/disputes` keeps its resolution form hidden behind the unregistered permission and links to the `/disputes/[disputeId]` review shell; no resolution request is sent.
+
+### Ledger — PASS (gated)
+
+- `/ledger` renders the explorer readiness page: no entries, balances, filters or pager; precision and pagination gaps documented.
+
+### Reconciliation — PASS (gated)
+
+- `/reconciliation` renders the readiness page: no results, drift figures or run state; balance-safety facts verified from code.
+
+### Audit log — PASS (gated, GAP-02)
+
+- `/audit` renders the readiness page: no entries, filters or pager; schema, the three attendance-only writers and coverage gaps documented. No edit/delete control exists anywhere.
+
+### Extended surfaces — PASS (gated or live as designed)
+
+- Live with mock: `/dashboard` (2 of 6 metrics), `/live` polling states, `/status` bootstrap diagnostics, `/permissions` registry (23 unregistered rows).
+- Gated: `/payments`, `/refunds`, `/risk`, `/notifications`, `/settings`, `/admin-users`, `/map` — each renders its readiness state with no fabricated data, scores, controls or requests.
+
+### Route smoke and browser totals
+
+- HTTP smoke: 27/27 routes return 200 (including valid and malformed dynamic IDs).
+- Browser area pass: 27/27 routes render a `main` containing their expected marker text. Three harness `wait` calls missed on text case only (`dashboard`, `Shift management`, `system status`); DOM assertions confirmed the content on all three — harness artifact, not a product defect.
+- Console errors: 0 across the whole pass. Network: only `/me` and admin ping calls were made; zero domain-data requests.
+
+### Denials
+
+- Unauthenticated: gated to sign-in, protected content hidden, session absent.
+- WORKER session: rejected, session cleared from storage, protected content hidden (verified on `/audit` and `/ledger`).
+
+## Defect and gap register
+
+Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
+
+| ID  | Severity | Finding                                                                                                                                                                                                                                                                                                                                     |
+| --- | -------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| D1  | Blocker  | GAP-02: no audit read route exists. `AdminAuditLog` is written by attendance flows only, with empty metadata and two `SYSTEM_CRON` misattributions. Blocks CP-96, CP-98, CP-101, CP-102, CP-104, CP-107 audit surfaces.                                                                                                                     |
+| D2  | Blocker  | No ADMIN read APIs for domains: employers, workers, shifts, payments/payouts, ledger, notifications, settings, users/roles. Only `GET /api/v1/admin/ping` and public health are registered, so every domain page is a gated shell by necessity.                                                                                             |
+| D3  | Major    | `docs/FRONTEND_API_MAPPING.md` marks unregistered routes VERIFIED: dispute open/resolve, worker payout withdraw, KYC pending/review. Top-up path row also differs from code (`/api/v1/employer/wallet/topup` vs `/api/v1/wallet/topup`). Code is authoritative; docs should be corrected.                                                   |
+| D4  | Major    | `STORAGE_SIGNING_SECRET` is read ad-hoc outside the env schema with a hardcoded dev fallback secret. Declare and validate it in `config/env.ts`; remove the default.                                                                                                                                                                        |
+| D5  | Minor    | Root `.env.example` documents 15+ keys (Cashfree/Razorpay credentials, Setu, R2, Sentry, FCM) that the schema strips and no code reads. Operators setting them expect effects that never happen.                                                                                                                                            |
+| D6  | Major    | Refund insufficient-escrow failure is unmapped: `LedgerError` falls through to 500 `INTERNAL_SERVER_ERROR` (message exposed outside production), unlike the hold path's mapped 402. Map it in `releaseShiftRefund`.                                                                                                                         |
+| D7  | Major    | Payout `TRANSFER_REVERSED` is status-only: no compensating ledger entry, so a reversal after SUCCESS leaves the `UPI_PAYOUT` debit standing. FAILED/REVERSED transitions are also untested.                                                                                                                                                 |
+| D8  | Major    | Dead enforcement/notification paths: `suspendedUntil` is enforced (403) but never written; `NotificationService` is never instantiated, its delivery queue has no consumer, and `read` can never become true. Dead code that looks operational.                                                                                             |
+| D9  | Minor    | Audit fidelity: domain coverage (money, shifts, KYC decisions, sensitive reads, admin auth) writes no audit rows; the three existing writers omit metadata entirely.                                                                                                                                                                        |
+| D10 | Minor    | Local repo-wide `prettier --check .` flags 12 files (4 generated `next-env.d.ts`, 5 Android build artifacts, 2 worker-mobile stores, 1 `.github` script) due to CRLF/generated-file noise on this Windows checkout. CI (LF checkout) is green; admin-scoped format checks pass. Re-verify on a clean LF tree if this ever blocks a release. |
+| D11 | Minor    | At QA time CP-105 (`f338ba8`), CP-106 (`81bb732`) and CP-107 (`47690a5`) were committed locally but unpushed, so they had no CI signal. Push before relying on their gates.                                                                                                                                                                 |
+
+## Live-vs-gated summary
+
+- **Live today (with a real backend):** sign-in/session flow, dashboard health + ping metrics, live-overview polling of health/ping, status diagnostics, permissions registry. Everything else renders an honest gated state.
+- **Gated (backend absent):** employer/worker/shift/attendance/payment/ledger/reconciliation/refund/risk/notification/settings/role/audit domain data and actions. Each gate was verified to send no fabricated requests and show no placeholder values.
+
+## Recommended unblock order
+
+1. Push CP-105 to CP-107 and confirm CI (D11).
+2. Ship the audit-read endpoint with writer fidelity and coverage (D1, D9) — it unblocks six checkpoints at once.
+3. Add ADMIN read APIs per domain (D2), starting with the ones already shelled (employers, workers, shifts).
+4. Fix the small, sharp defects: refund 500 mapping (D6), payout-reversal compensation (D7), storage-secret schema (D4).
+5. Correct the API mapping doc (D3) and reconcile `.env.example` with the schema (D5).
+6. Decide dead paths deliberately: wire or remove notifications pipeline and `suspendedUntil` writes (D8).
+
+## Conclusion
+
+The admin console built across CP-82 to CP-107 is internally consistent: every screen either calls a registered endpoint or honestly renders its absence, with role gating, denial handling and zero console errors verified end to end. All remaining red items are backend absences or backend defects (D1–D9), not frontend fabrication. The console is ready to light up surface-by-surface as each ADMIN endpoint lands.
