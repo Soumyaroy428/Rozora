@@ -80,6 +80,12 @@ const ADMIN_ROUTES = [
       'Gated dispute evidence/preservation/history shell; no dispute read or audit-read route exists (CP-98).',
   },
   {
+    href: '/payments',
+    label: 'Payment operations overview',
+    description:
+      'Payment operations readiness; no ADMIN payment read exists, so no records or provider references are shown (CP-99).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

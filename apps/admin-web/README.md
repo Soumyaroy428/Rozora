@@ -332,6 +332,34 @@ resolveDispute` are service-only, exercised by direct service tests and the
   are `unregistered`; `/disputes` links to the placeholder review shell;
   readiness content is in `src/lib/dispute-review.ts`.
 
+## Payment operations overview (CP-99)
+
+- CP-99 requires payment records with provider references, no secrets or
+  full credentials, and status-consistency tests. No ADMIN payment read
+  route exists (only admin ping), so `/payments` renders **no records,
+  gateway IDs or freshness claims**.
+- HTTP surface: EMPLOYER-only `GET /api/v1/employer/wallet` and
+  `POST /api/v1/wallet/topup` (Idempotency-Key ≥ 8), plus four timing-safe
+  HMAC webhook endpoints (cashfree/razorpay pay-in, cashfree payout) that
+  reject forgeries with 401 `WEBHOOK_SIGNATURE_INVALID`.
+- Doc mismatches: mapping marks `POST /api/v1/worker/payouts/withdraw`
+  **VERIFIED but it is not registered**, and the top-up row's path
+  (`/api/v1/employer/wallet/topup`) differs from code
+  (`/api/v1/wallet/topup`). `GET /api/v1/worker/payouts` is correctly
+  `MISSING_BACKEND_API`.
+- Persistence reality: `enqueuePayout` has **no production caller**
+  (test-only) and `initiateTopup` persists nothing — only settled ledger
+  transactions exist (`payin_<gateway>_<paymentId>` idempotency keys,
+  balanced entries). PayoutStatus: PENDING → PROCESSING → SUCCESS/FAILED/
+  REVERSED; FAILED/REVERSED/PENDING→PROCESSING untested.
+- Exposure policy: gateway refs/UTR/statuses displayable; `upiVpa` and
+  payer instruments masked; webhook/JWT/OTP secrets env-only and never
+  serialized; idempotency keys internal. Consistency suite (pay-in
+  duplicates, payout concurrency + stale events, ledger invariants, escrow)
+  covered in CI with Postgres + Redis.
+- Registry entry `payments.read` is `unregistered`; readiness content is in
+  `src/lib/payments.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -369,6 +397,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/shifts/[shiftId]`          | Shift detail/lifecycle readiness - no record read (CP-96)    |
 | `/attendance`                | Attendance monitoring readiness - no feed/freshness (CP-97)  |
 | `/disputes/[disputeId]`      | Dispute evidence review readiness - no record read (CP-98)   |
+| `/payments`                  | Payment operations readiness - no admin records (CP-99)      |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

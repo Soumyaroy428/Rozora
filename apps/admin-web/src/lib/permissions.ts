@@ -32,6 +32,7 @@ export type AdminPermissionId =
   | 'shifts.detail.read'
   | 'shifts.intervene.write'
   | 'attendance.read'
+  | 'payments.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -213,6 +214,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN attendance read or HTTP check-in/out route is registered; AttendanceService is service-only (server/api/src/routes/attendance.ts, services/attendance-service.ts)',
+  },
+  {
+    id: 'payments.read',
+    label: 'Payment operations',
+    screen: 'Payment Operations',
+    action: 'Read payment records, provider references and payout statuses',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN payment read route is registered; wallet/topup are EMPLOYER-only and webhooks are gateway-facing (server/api/src/routes/wallet.ts, webhooks.ts)',
   },
   {
     id: 'access.matrix.read',

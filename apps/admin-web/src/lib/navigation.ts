@@ -64,6 +64,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Attendance monitoring readiness, verification verdicts and freshness contracts',
   },
   {
+    href: '/payments',
+    label: 'Payments',
+    shortLabel: 'Payments',
+    description: 'Payment operations readiness, provider references and exposure policy',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',
