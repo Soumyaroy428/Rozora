@@ -188,6 +188,38 @@ retry scheduling (`retryCount` increments but nothing retries), live gateway
 initiation/settlement in either direction, and any reconciliation feed for
 unmatched gateway events (idempotency-key absorption only, CP-101).
 
+## CP-113 realtime updates
+
+Transport reality: there is **no socket or SSE anywhere** — no Socket.IO or
+WebSocket dependency, no upgrade handler, no emit sites, no EventSource
+clients. `SOCKET_CORS_ORIGINS` feeds only the Fastify HTTP CORS allowlist
+(legacy naming). `NotificationChannel.SOCKET` is an unwired intent (CP-105).
+The single realtime mechanism in the whole system is admin `/live` HTTP
+polling, specified and verified as follows.
+
+| Aspect                | Behaviour                                                                                                                                                                                                      | Evidence                                 |
+| --------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ---------------------------------------- |
+| Cadence               | Polls health + admin ping every 15s **after the previous cycle settles**, 10s abort timeout, single-flight (`inFlight` guard)                                                                                  | `live-operations.tsx` code trace         |
+| States                | connecting → live → reconnecting → stale (≥45s without success) / offline (navigator offline event)                                                                                                            | CP-113 browser interruption test (below) |
+| Partial failure       | Health down + ping up stays **Reconnecting** indefinitely: partial success refreshes `lastSuccessAt`, so Stale requires both sources failing ≥45s. Per-source badges (fresh/last known/stale) carry the detail | CP-113 phases 1-2, screenshot            |
+| Last-known retention  | On error, previous payload stays visible with "showing last verified values" and per-source age                                                                                                                | CP-113 phase 2 screenshot                |
+| Recovery              | Polling resumes automatically; `online` event and tab-visible trigger an immediate cycle; manual Check now during a cycle is a no-op                                                                           | Code trace + CP-113 phase 3 recovery     |
+| Duplicates / ordering | Polling snapshots are idempotent GETs applied per completed cycle in order; single-flight prevents overlapping cycles, so no event IDs or sequence numbers are needed (or exist)                               | Code trace                               |
+| Hidden tab            | Polling pauses while hidden, runs immediately on visible                                                                                                                                                       | Code trace (visibilitychange)            |
+
+Network-interruption test (CP-113, toggleable mock health/ping): initial
+**Live** → health 503 only → **Reconnecting** with last-known retained → both
+sources failing → **Stale data** after the 45s window (per-source "last
+known" badges, error banners, countdown to next check) → services restored →
+**Live** again. Console showed only the induced 503/403 resource-load errors
+(no JS exceptions). The browser `offline` state itself is code-verified
+(`online`/`offline` listeners) but was not toggled in the in-app browser.
+
+Other apps: employer-web has one interval (QR countdown, CP-111) and manual
+Refresh only; worker-mobile has no socket/polling (notifications comment
+confirms no realtime transport). Integrating push (D27) is backend work:
+channel, auth, ordering and replay semantics do not exist to integrate with.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -224,6 +256,9 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D24 | Major | Payout initiation absent: `enqueuePayout` has no production caller, no worker withdraw route, and no retry scheduler despite `retryCount`. Settled `WORKER_PAYABLE` balances have no disbursement path; FAILED payouts never retry automatically. |
 | D25 | Minor | Pay-in webhook schema accepts only `PAYMENT_SUCCESS` (failed/cancelled pay-ins fail validation after signature checks) and ingests `amountPaise` as a JS number, losing integer precision above 2^53 before the BigInt conversion. |
 | D26 | Minor | Top-up idempotency is cosmetic: the client mints a fresh key per submit and the server only checks presence (the derived sandbox orderId changes per retry). Duplicate orders are indistinguishable server-side because nothing is persisted. |
+
+| D27 | Major | No realtime transport exists: no socket/SSE dependency, handler, emit site or client anywhere; `SOCKET_CORS_ORIGINS` configures HTTP CORS only, and the `SOCKET` notification channel is unwired intent. Push updates cannot be integrated frontend-only; needs a backend channel with auth, ordering and replay design. |
+| D28 | Minor | HTTP CORS allowlist regex permits any `*.vercel.app` origin and any `localhost` port with credentials enabled, far broader than the env allowlist suggests. Bearer-token auth limits the blast radius; review properly in CP-115 (security review). |
 
 ## Live-vs-gated summary
 
