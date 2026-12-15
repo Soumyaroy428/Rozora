@@ -82,6 +82,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Reconciliation readiness, drift audit model and matching-key contracts',
   },
   {
+    href: '/refunds',
+    label: 'Refunds',
+    shortLabel: 'Refunds',
+    description: 'Refund and adjustment readiness, confirmation, audit and failure contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

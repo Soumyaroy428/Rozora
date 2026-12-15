@@ -406,6 +406,27 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `reconciliation.read` is `unregistered`; readiness content
   is in `src/lib/reconciliation.ts`.
 
+## Refund and adjustment actions (CP-102)
+
+- CP-102 requires only explicit backend actions/permissions, confirmation +
+  reason, an immutable audit result, and idempotency/failure tests. No ADMIN
+  refund or adjustment route exists, so `/refunds` renders **no execute
+  controls, amounts or results**.
+- Sole refund trigger: EMPLOYER `POST /api/v1/shifts/:shiftId/cancel`
+  (params only — no reason/confirmation). `cancelShift` guards 404/403/409,
+  recomputes the full hold, commits REFUND `escrow_refund_<shiftId>` via
+  `releaseShiftRefund`, then updates the shift in a separate write.
+- Failure gap: refund insufficient-escrow throws unmapped `LedgerError` →
+  500 `INTERNAL_SERVER_ERROR`, unlike the hold path's mapped 402.
+  Refund-specific replay, double-cancel 409: untested.
+- Adjustments do not exist (no route/service/model/ReferenceType).
+  `TRANSFER_REVERSED` is status-only — no compensating ledger entry, so a
+  reversal after SUCCESS leaves the `UPI_PAYOUT` debit standing (untested).
+- Audit gap: money services write no `AdminAuditLog` rows (only attendance
+  disputes do) and no audit-read route exists (GAP-02, CP-104).
+- Registry entry `refunds.write` is `unregistered`; readiness content is in
+  `src/lib/refunds.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -446,6 +467,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/payments`                  | Payment operations readiness - no admin records (CP-99)      |
 | `/ledger`                    | Wallet/ledger explorer readiness - no read API (CP-100)      |
 | `/reconciliation`            | Reconciliation readiness - no results API (CP-101)           |
+| `/refunds`                   | Refund/adjustment readiness - no action API (CP-102)         |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

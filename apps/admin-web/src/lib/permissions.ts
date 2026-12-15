@@ -35,6 +35,7 @@ export type AdminPermissionId =
   | 'payments.read'
   | 'ledger.read'
   | 'reconciliation.read'
+  | 'refunds.write'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -252,6 +253,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No reconciliation run/result route is registered; LedgerService.auditAccount is service-only (packages/db/src/ledger-service.ts)',
+  },
+  {
+    id: 'refunds.write',
+    label: 'Refund and adjustment actions',
+    screen: 'Refund and Adjustment Actions',
+    action: 'Execute confirmed, reasoned refunds/adjustments with immutable audit result',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No ADMIN refund or adjustment route exists; refunds occur only via EMPLOYER shift cancel and adjustments do not exist (server/api/src/routes/shifts.ts, services/escrow-service.ts)',
   },
   {
     id: 'access.matrix.read',

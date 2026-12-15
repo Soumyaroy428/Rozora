@@ -185,6 +185,25 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/refunds') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M4 10a8 8 0 1 1-.5 5"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+        <path
+          d="M3.5 4v6h6"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+          strokeLinejoin="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
