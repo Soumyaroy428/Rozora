@@ -146,6 +146,48 @@ marked locally). Resolution needs a product decision: render a real QR
 encoding of the bare code (and pin the payload format), or rename the flow
 to a rotating store code with manual entry.
 
+## CP-112 payment lifecycle integration
+
+Execution note: provider test mode today means the sandbox adapter plus
+CI-signed fake webhooks — there is no live Cashfree/Razorpay client. Local
+Postgres/Redis remain unavailable (see CP-110), so execution evidence is the
+CI suites (`payin.test`, `payout.test`, escrow/ledger suites) plus code trace
+of both clients.
+
+| Stage              | Flow                                                            | Behaviour                                                                                                                                                                 | Evidence                                                                          |
+| ------------------ | --------------------------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | --------------------------------------------------------------------------------- |
+| Top-up initiation  | EMPLOYER `POST /api/v1/wallet/topup` (Idempotency-Key required) | `SandboxPayinAdapter` returns a synthetic order (`ord_sbx_<key prefix>`, virtual account, UPI URI); **nothing is persisted**                                              | `payin.test` in CI (sandbox order with key)                                       |
+| Pay-in settlement  | Gateway webhook `PAYMENT_SUCCESS` → `settleVerifiedPayin`       | HMAC verified on raw bytes first (401 forged); balanced ledger `BANK_SETTLEMENT` → `EMPLOYER_WALLET` under key `payin_<gateway>_<paymentId>`; duplicates replay once-only | `payin.test` in CI: forged 401, 3 concurrent duplicates credit exactly once       |
+| Checkout (spend)   | Shift publish                                                   | No checkout endpoint exists; publishing debits escrow hold from the employer wallet (402 if insufficient)                                                                 | `shifts.test` + escrow suites in CI (CP-110)                                      |
+| Settlement         | Booking settlement after attendance                             | Escrow → `WORKER_PAYABLE` + platform fee + GST (+ pro-rata refund remainder to wallet)                                                                                    | Escrow suite in CI (zero drift)                                                   |
+| Payout initiation  | — none —                                                        | `enqueuePayout` has **no production caller** and no withdraw route exists; `WORKER_PAYABLE` can accumulate with no disbursement path (D24)                                | Grep: only `payout.test` calls it                                                 |
+| Payout advancement | Cashfree webhook `TRANSFER_*`                                   | PROCESSING/SUCCESS/FAILED/REVERSED status writes; SUCCESS first commits `UPI_PAYOUT` ledger (idempotent), then updates status; stale/duplicate events ignored             | `payout.test` in CI: forged 401, triple SUCCESS single debit + UTR, stale ignored |
+| Refunds            | Employer cancel / settlement remainder                          | Full-hold escrow refund on cancel; pro-rata remainder inside settlement. Payout reversals write **no** compensating entry (D7)                                            | `shifts.test` + escrow suites in CI; code trace                                   |
+
+Client-side success assumptions:
+
+- **Employer top-up (D23 adjacent):** UI discards the order response (UPI
+  URI / virtual account never shown) and announces only "Top-up order
+  created", then refreshes a balance that cannot change (sandbox persists
+  nothing, no webhook settles it). Wording is technically accurate; the
+  missing pending-payment state is the gap.
+- **Employer wallet fields (D22):** client reads `availablePaise` /
+  `escrowPaise`; the server returns `walletBalancePaise` /
+  `escrowBalancePaise`. Balances render blank/NaN in both dashboard and
+  wallet page (seen in CP-109 screenshot). Server enforcement unaffected.
+- **Worker earnings — PASS:** explicitly honest (fake queued success was
+  removed in CP-77); totals are labelled completed-shift wages from
+  `GET /bookings`, and the future payouts read renders an unavailable state
+  on 404 today.
+- **Admin:** payments/refunds surfaces are gated (CP-99/CP-102) — no
+  client-side success is possible to assume.
+
+Unsupported cases: pay-in failure/cancel webhooks (schema accepts only
+`PAYMENT_SUCCESS`; anything else fails validation after signature), payout
+retry scheduling (`retryCount` increments but nothing retries), live gateway
+initiation/settlement in either direction, and any reconciliation feed for
+unmatched gateway events (idempotency-key absorption only, CP-101).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -176,6 +218,12 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D19 | Major | QR display/scan conflict (unresolved per CP-111 guide): employer renders the rotating code as text only, worker camera expects a scannable payload, and `extractQrToken` permissiveness hides the mismatch. Needs an approved payload-format decision before either side changes. |
 | D20 | Minor | Expiry clocks can drift: employer countdown restarts at each fetch and ignores the server `expiresAt` boundary, and the 30s period is defined twice (`TOTP_STEP_SECONDS` server-side, `QR_TOTP_PERIOD_SECONDS` in constants). The ±1-step tolerance absorbs this today; single-source the period and honour `expiresAt`. |
 | D21 | Major | Check-in stores the client-supplied `selfieObjectKey` unverified — no existence, ownership or namespace check against the signed-upload flow, and the selfie read URL signs any known key without booking ownership or audit (CP-97). Bind keys to booking/worker at upload and verify at check-in; scope and audit reads. |
+
+| D22 | Major | Employer wallet contract mismatch: employer-web reads `availablePaise`/`escrowPaise` while `GET /api/v1/employer/wallet` returns `walletBalancePaise`/`escrowBalancePaise`. Balances render blank or NaN (seen CP-109). Align field names client-side and add a contract test. |
+| D23 | Major | No live pay-in adapter exists: `SandboxPayinAdapter` is the only implementation, and the webhook contract is bespoke (employerId/gatewayPaymentId/amountPaise fields no real gateway sends). Provider test mode is CI-signed fake webhooks only; the top-up UI also discards the order payment instructions. |
+| D24 | Major | Payout initiation absent: `enqueuePayout` has no production caller, no worker withdraw route, and no retry scheduler despite `retryCount`. Settled `WORKER_PAYABLE` balances have no disbursement path; FAILED payouts never retry automatically. |
+| D25 | Minor | Pay-in webhook schema accepts only `PAYMENT_SUCCESS` (failed/cancelled pay-ins fail validation after signature checks) and ingests `amountPaise` as a JS number, losing integer precision above 2^53 before the BigInt conversion. |
+| D26 | Minor | Top-up idempotency is cosmetic: the client mints a fresh key per submit and the server only checks presence (the derived sandbox orderId changes per retry). Duplicate orders are indistinguishable server-side because nothing is persisted. |
 
 ## Live-vs-gated summary
 
