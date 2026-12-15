@@ -1,6 +1,7 @@
 'use client';
 
 import { useState } from 'react';
+import Link from 'next/link';
 import { useAdminPermission } from '../../components/admin-permission';
 import { Button, TextField } from '../../components/ui/form-controls';
 import {
@@ -91,6 +92,24 @@ export default function AdminDisputesPage() {
             locally.
           </p>
           <p className="mt-2 text-xs text-slate-500">{definition.verifiedIn}</p>
+          <div className="mt-4 border-t border-slate-100 pt-4">
+            <h3 className="text-sm font-bold text-slate-900">Evidence review route (CP-98)</h3>
+            <p className="mt-1 text-sm text-slate-600">
+              A review readiness shell exists at{' '}
+              <code className="rounded bg-slate-100 px-1 py-0.5 text-xs">
+                /disputes/[disputeId]
+              </code>
+              . It is ADMIN-gated, fetches nothing and shows only blocked evidence, preservation and
+              resolution-history information. The link uses a placeholder UUID for route testing
+              only; no dispute lookup is attempted.
+            </p>
+            <Link
+              href="/disputes/00000000-0000-4000-8000-000000000000"
+              className="mt-3 inline-flex rounded-lg bg-teal-700 px-4 py-2 text-sm font-semibold text-white hover:bg-teal-800 focus:outline-none focus:ring-2 focus:ring-teal-700 focus:ring-offset-2"
+            >
+              Open review readiness shell
+            </Link>
+          </div>
         </Card>
       ) : !canResolve ? (
         <EmptyState

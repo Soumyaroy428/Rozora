@@ -21,6 +21,7 @@ export type AdminPermissionId =
   | 'admin.ping'
   | 'kyc.pending.read'
   | 'kyc.review.write'
+  | 'disputes.detail.read'
   | 'disputes.resolve.write'
   | 'employers.read'
   | 'employers.verify.write'
@@ -81,6 +82,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     endpointState: 'unregistered',
     requiredRole: 'ADMIN',
     verifiedIn: 'No KYC review route is registered in server/api/src/app.ts',
+  },
+  {
+    id: 'disputes.detail.read',
+    label: 'Dispute evidence review',
+    screen: 'Dispute Review',
+    action: 'Read dispute evidence, preservation history and resolution trail',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No dispute read/list/detail or audit-read route is registered; openDispute/resolveDispute are service-only (server/api/src/routes, services/attendance-service.ts)',
   },
   {
     id: 'disputes.resolve.write',

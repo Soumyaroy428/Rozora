@@ -74,6 +74,12 @@ const ADMIN_ROUTES = [
       'Attendance monitoring readiness; check-in/out and disputes are service-only with no ADMIN read or freshness contract, so no rows are shown (CP-97).',
   },
   {
+    href: '/disputes/00000000-0000-4000-8000-000000000000',
+    label: 'Dispute evidence review',
+    description:
+      'Gated dispute evidence/preservation/history shell; no dispute read or audit-read route exists (CP-98).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

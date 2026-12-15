@@ -140,6 +140,13 @@ export function buildBreadcrumbs(pathname: string): AdminBreadcrumb[] {
       }
       return items;
     }
+    if (match.href === '/disputes' && remainder.length > 0) {
+      items.push({ label: 'Dispute Review' });
+      for (const segment of remainder.slice(1)) {
+        items.push({ label: humanizeSegment(segment) });
+      }
+      return items;
+    }
     for (const segment of remainder) {
       items.push({ label: humanizeSegment(segment) });
     }

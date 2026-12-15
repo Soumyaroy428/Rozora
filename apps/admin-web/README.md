@@ -307,6 +307,31 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `attendance.read` is `unregistered`; readiness content is in
   `src/lib/attendance.ts`.
 
+## Attendance dispute review (CP-98)
+
+- CP-98 requires evidence review and resolution only where the backend
+  supports them, with preserved evidence/audit trail and resolution
+  permission/history tests. **No dispute HTTP route exists anywhere** —
+  open/resolve are service-only — so `/disputes/[disputeId]` fetches nothing
+  and renders no evidence values, history rows or controls.
+- Doc mismatch (CP-91 pattern): `docs/FRONTEND_API_MAPPING.md` marks `POST
+/api/v1/bookings/:bookingId/dispute` and `POST
+/api/v1/admin/disputes/:disputeId/resolve` as `VERIFIED`, but neither is
+  registered; the list/audit rows are correctly `MISSING_BACKEND_API`. Code is
+  authoritative.
+- Guards: open is participant-only (403), 404 `BOOKING_NOT_FOUND`, 409
+  `DISPUTE_ALREADY_OPEN`; resolve is 404 `DISPUTE_NOT_FOUND`, 409
+  `DISPUTE_ALREADY_RESOLVED` (OPEN only) with penalty clamped ≥ 0. Only the
+  happy path is tested — all guards are untested.
+- Preservation gaps: opening a dispute overwrites booking status with no
+  record of the previous value; audit rows carry no metadata (resolution,
+  penalty, reason lost); `DISPUTE_OPENED` misattributes the raiser as
+  `SYSTEM_CRON`; `resolutionNote` and `proposedWagePaise` have no writer; no
+  audit-read route (GAP-02).
+- Registry entries `disputes.detail.read` (new) and `disputes.resolve.write`
+  are `unregistered`; `/disputes` links to the placeholder review shell;
+  readiness content is in `src/lib/dispute-review.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -343,6 +368,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/shifts`                    | Shift management readiness — no admin list/filters (CP-95)   |
 | `/shifts/[shiftId]`          | Shift detail/lifecycle readiness - no record read (CP-96)    |
 | `/attendance`                | Attendance monitoring readiness - no feed/freshness (CP-97)  |
+| `/disputes/[disputeId]`      | Dispute evidence review readiness - no record read (CP-98)   |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |
