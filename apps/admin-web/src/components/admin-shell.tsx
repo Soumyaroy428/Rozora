@@ -204,6 +204,19 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/risk') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M12 3l7 3v5c0 4.5-3 8.5-7 10-4-1.5-7-5.5-7-10V6l7-3z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path d="M12 8v4m0 3.5v.5" stroke="currentColor" strokeWidth="1.6" strokeLinecap="round" />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>

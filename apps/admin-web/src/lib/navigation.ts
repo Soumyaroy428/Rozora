@@ -88,6 +88,12 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Refund and adjustment readiness, confirmation, audit and failure contracts',
   },
   {
+    href: '/risk',
+    label: 'Risk Review',
+    shortLabel: 'Risk',
+    description: 'Fraud/risk queue readiness, signal inventory and no-invention rules',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

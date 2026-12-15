@@ -427,6 +427,26 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `refunds.write` is `unregistered`; readiness content is in
   `src/lib/refunds.ts`.
 
+## Fraud/risk review queue (CP-103)
+
+- CP-103 requires only backend-generated flags/explanations, no invented
+  scores or automated decisions, with queue-filter/review-state tests. The
+  backend generates **no risk flags at all** (zero risk/fraud/flag hits in
+  server source), so `/risk` renders no queue, scores or decisions.
+- Near-miss signals documented, not displayed: `reliabilityScore`
+  (service-internal +0.1/−penalty, absent from every DTO), the premium gate
+  (`completedShiftsCount ≥ 10 && reliability ≥ 4.8` → 403
+  `TRUST_TIER_LOCKED`, untested), employer-set `minTrustTier`, owner-only KYC
+  status, and `suspendedUntil` (enforced at booking/session 403 but **never
+  written** — no management path, reason or audit).
+- Ephemeral controls (OTP 3-attempt cap, QR replay lock, geofence 422) leave
+  no persisted flag or explanation to review.
+- No-invention rules codified: no composite scores, no frontend thresholds,
+  no auto-decisions, no inferred flags from adjacent domains, filters only
+  from a server contract.
+- Registry entry `risk.read` is `unregistered`; readiness content is in
+  `src/lib/risk.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -468,6 +488,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/ledger`                    | Wallet/ledger explorer readiness - no read API (CP-100)      |
 | `/reconciliation`            | Reconciliation readiness - no results API (CP-101)           |
 | `/refunds`                   | Refund/adjustment readiness - no action API (CP-102)         |
+| `/risk`                      | Fraud/risk queue readiness - no flags exist (CP-103)         |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

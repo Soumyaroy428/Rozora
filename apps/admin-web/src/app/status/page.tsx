@@ -104,6 +104,12 @@ const ADMIN_ROUTES = [
       'Refund/adjustment readiness; no ADMIN action route, confirmation/reason contract or money audit exists, so no execute controls are shown (CP-102).',
   },
   {
+    href: '/risk',
+    label: 'Fraud/risk review queue',
+    description:
+      'Risk queue readiness; the backend generates no flags, so no queue, scores or decisions are shown or invented (CP-103).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

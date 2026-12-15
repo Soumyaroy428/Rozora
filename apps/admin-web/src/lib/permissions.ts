@@ -36,6 +36,7 @@ export type AdminPermissionId =
   | 'ledger.read'
   | 'reconciliation.read'
   | 'refunds.write'
+  | 'risk.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -265,6 +266,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No ADMIN refund or adjustment route exists; refunds occur only via EMPLOYER shift cancel and adjustments do not exist (server/api/src/routes/shifts.ts, services/escrow-service.ts)',
+  },
+  {
+    id: 'risk.read',
+    label: 'Fraud/risk review queue',
+    screen: 'Fraud / Risk Review Queue',
+    action: 'Read backend-generated risk flags, explanations and review states',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No risk flag generation, queue or review route exists; reliabilityScore is service-internal (server/api/src/services/attendance-service.ts)',
   },
   {
     id: 'access.matrix.read',
