@@ -116,6 +116,12 @@ const ADMIN_ROUTES = [
       'Audit log readiness; no audit read route exists (GAP-02) and writers cover attendance only, so no entries are shown or mutated (CP-104).',
   },
   {
+    href: '/notifications',
+    label: 'Admin notifications',
+    description:
+      'Notifications readiness; the pipeline is unwired with no feed, read-state or deep links, so no bell, badge or inbox is shown (CP-105).',
+  },
+  {
     href: '/',
     label: 'KYC review queue',
     description: 'Existing operations screen for pending worker and employer KYC.',

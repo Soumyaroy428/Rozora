@@ -100,6 +100,13 @@ export const ADMIN_NAV_ITEMS: readonly AdminNavItem[] = [
     description: 'Admin audit log readiness, schema, writer coverage and pagination contracts',
   },
   {
+    href: '/notifications',
+    label: 'Notifications',
+    shortLabel: 'Alerts',
+    description:
+      'Admin notifications readiness, pipeline wiring, read state and deep-link contracts',
+  },
+  {
     href: '/disputes',
     label: 'Disputes',
     shortLabel: 'Disputes',

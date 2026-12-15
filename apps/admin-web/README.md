@@ -466,6 +466,25 @@ resolveDispute` are service-only, exercised by direct service tests and the
 - Registry entry `audit.read` is `unregistered`; readiness content is in
   `src/lib/audit.ts`.
 
+## Admin notifications (CP-105)
+
+- CP-105 requires operational alerts/unread state if supported, with
+  deep-link and permission-aware tests. `NotificationService` exists but is
+  **never instantiated in the app** — no producers, no feed route, no
+  consumer — so `/notifications` renders no bell, badge or inbox.
+- Pipeline (service-only): Redis per-user list (newest 50, LPUSH+LTRIM) +
+  `queue:notifications` delivery entries (attempts/maxAttempts 3) that
+  nothing drains. No DB model, no socket emit/broadcast, no alert taxonomy
+  or admin targeting.
+- Payload has **no deep-link fields** (id/userId/channel/title/body/read/
+  createdAt only) and `read` is always false — no mark-read or unread-count
+  method exists. Mapping correctly marks `GET /api/v1/notifications`
+  `MISSING_BACKEND_API`.
+- Tests: one CP-33 service test (enqueue→list, queue length) in CI; trim,
+  ordering, read transitions, permissions and deep links untested/blocked.
+- Registry entry `notifications.read` is `unregistered`; readiness content
+  is in `src/lib/notifications.ts`.
+
 ## Permissions and route protection (CP-84)
 
 - `src/lib/permissions.ts` is the single registry mapping every screen/action to
@@ -509,6 +528,7 @@ resolveDispute` are service-only, exercised by direct service tests and the
 | `/refunds`                   | Refund/adjustment readiness - no action API (CP-102)         |
 | `/risk`                      | Fraud/risk queue readiness - no flags exist (CP-103)         |
 | `/audit`                     | Admin audit log readiness - no read API (CP-104, GAP-02)     |
+| `/notifications`             | Admin notifications readiness - pipeline unwired (CP-105)    |
 | `/`                          | KYC review queue (actions hidden until API ships)            |
 | `/disputes`                  | Dispute resolution (form hidden until API ships)             |
 | `/sign-in`                   | Admin OTP sign-in (CP-83)                                    |

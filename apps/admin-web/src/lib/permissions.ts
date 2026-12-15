@@ -38,6 +38,7 @@ export type AdminPermissionId =
   | 'refunds.write'
   | 'risk.read'
   | 'audit.read'
+  | 'notifications.read'
   | 'access.matrix.read';
 
 export type EndpointState = 'enforced' | 'unregistered' | 'client-only';
@@ -292,6 +293,18 @@ export const ADMIN_PERMISSION_DEFINITIONS: readonly AdminPermissionDefinition[] 
     requiredRole: 'ADMIN',
     verifiedIn:
       'No audit read route is registered; AdminAuditLog is written only by AttendanceService (server/api/src/services/attendance-service.ts)',
+  },
+  {
+    id: 'notifications.read',
+    label: 'Admin notifications',
+    screen: 'Admin Notifications',
+    action: 'Read operational alerts/inbox with unread state and permission-checked deep links',
+    method: null,
+    path: null,
+    endpointState: 'unregistered',
+    requiredRole: 'ADMIN',
+    verifiedIn:
+      'No notifications feed route exists and NotificationService is never instantiated in app.ts (server/api/src/services/notification-service.ts)',
   },
   {
     id: 'access.matrix.read',

@@ -230,6 +230,24 @@ function NavIcon({ href }: { href: string }) {
       </svg>
     );
   }
+  if (href === '/notifications') {
+    return (
+      <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
+        <path
+          d="M6 16v-5a6 6 0 1 1 12 0v5l1.5 3h-15L6 16z"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinejoin="round"
+        />
+        <path
+          d="M10.5 21a1.8 1.8 0 0 0 3 0"
+          stroke="currentColor"
+          strokeWidth="1.6"
+          strokeLinecap="round"
+        />
+      </svg>
+    );
+  }
   if (href === '/disputes') {
     return (
       <svg aria-hidden="true" viewBox="0 0 24 24" fill="none" className={className}>
