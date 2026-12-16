@@ -3,12 +3,19 @@
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { Suspense, useEffect, useState } from 'react';
-import { phoneSchema } from '@rozora/validation';
+import { emailSchema, phoneSchema } from '@rozora/validation';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
-import { apiRequest, getSession, saveSession, type EmployerSession } from '../../lib/api';
+import {
+  apiRequest,
+  clearSession,
+  getSession,
+  saveSession,
+  type EmployerSession,
+} from '../../lib/api';
 
 type AuthMode = 'signin' | 'register';
+type Channel = 'phone' | 'email';
 
 function EmployerLoginContent() {
   const router = useRouter();
@@ -16,8 +23,10 @@ function EmployerLoginContent() {
   const initialMode: AuthMode = searchParams.get('mode') === 'register' ? 'register' : 'signin';
 
   const [mode, setMode] = useState<AuthMode>(initialMode);
+  const [channel, setChannel] = useState<Channel>('phone');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('+91');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
@@ -42,9 +51,14 @@ function EmployerLoginContent() {
       return;
     }
 
-    const parsed = phoneSchema.safeParse(phone.trim());
+    const schema = channel === 'phone' ? phoneSchema : emailSchema;
+    const raw = (channel === 'phone' ? phone : email).trim();
+    const parsed = schema.safeParse(raw);
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? 'Invalid phone number');
+      setFieldError(
+        parsed.error.issues[0]?.message ??
+          (channel === 'phone' ? 'Invalid phone number' : 'Invalid email address'),
+      );
       return;
     }
 
@@ -53,7 +67,11 @@ function EmployerLoginContent() {
     try {
       await apiRequest('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: parsed.data, role: 'EMPLOYER' }),
+        body: JSON.stringify(
+          channel === 'phone'
+            ? { phone: parsed.data, role: 'EMPLOYER' }
+            : { email: parsed.data, role: 'EMPLOYER' },
+        ),
       });
       setStep('otp');
     } catch (err) {
@@ -74,10 +92,25 @@ function EmployerLoginContent() {
     setFieldError(undefined);
     setLoading(true);
     try {
+      const destination =
+        channel === 'phone' ? { phone: phone.trim() } : { email: email.trim().toLowerCase() };
       const res = await apiRequest<EmployerSession>('/api/v1/auth/otp/verify', {
         method: 'POST',
-        body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
+        body: JSON.stringify({ ...destination, otp: otp.trim() }),
       });
+
+      // D12 fix (CP-109/CP-125): never enter the employer shell on a
+      // non-EMPLOYER session. Server-confirmed role wins; otherwise clear
+      // anything stored and refuse with a clear message.
+      if (res.user?.role && res.user.role !== 'EMPLOYER') {
+        clearSession();
+        setError(
+          'This account is not an employer account. Sign in with the mobile number or email registered as an employer.',
+        );
+        setOtp('');
+        setStep('phone');
+        return;
+      }
       saveSession(res);
 
       if (mode === 'register' && fullName.trim().length >= 2) {
@@ -181,8 +214,8 @@ function EmployerLoginContent() {
               </h1>
               <p className="mt-1 text-xs text-slate-500">
                 {mode === 'register'
-                  ? 'Register with your phone to set up your store and start hiring.'
-                  : 'Enter your registered +91 mobile number to access your dashboard.'}
+                  ? 'Register with your mobile or email to set up your store and start hiring.'
+                  : 'Enter your registered mobile number or email to access your dashboard.'}
               </p>
             </div>
 
@@ -199,15 +232,56 @@ function EmployerLoginContent() {
               />
             )}
 
-            <TextField
-              id="employer-phone"
-              label="Mobile Number (+91)"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              placeholder="+919830011223"
-              error={fieldError}
-              required
-            />
+            <div className="flex gap-2" role="tablist" aria-label="Sign-in method">
+              <Button
+                type="button"
+                variant={channel === 'phone' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setChannel('phone');
+                  setFieldError(undefined);
+                }}
+              >
+                Mobile OTP
+              </Button>
+              <Button
+                type="button"
+                variant={channel === 'email' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setChannel('email');
+                  setFieldError(undefined);
+                }}
+              >
+                Email OTP
+              </Button>
+            </div>
+
+            {channel === 'phone' ? (
+              <TextField
+                id="employer-phone"
+                label="Mobile Number (+91)"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                placeholder="+919830011223"
+                error={fieldError}
+                required
+              />
+            ) : (
+              <TextField
+                id="employer-email"
+                label="Email Address"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                placeholder="owner@store.example"
+                error={fieldError}
+                required
+              />
+            )}
 
             <Button type="submit" disabled={loading}>
               {loading
@@ -224,7 +298,10 @@ function EmployerLoginContent() {
             <div>
               <h1 className="text-xl font-bold text-slate-900">Verify 6-Digit OTP</h1>
               <p className="mt-1 text-xs text-slate-500">
-                Sent to <span className="font-mono font-semibold text-slate-700">{phone}</span>
+                Sent to{' '}
+                <span className="font-mono font-semibold text-slate-700">
+                  {channel === 'phone' ? phone : email}
+                </span>
               </p>
             </div>
             {error && <ErrorBanner message={error} />}
@@ -256,7 +333,7 @@ function EmployerLoginContent() {
                   setFieldError(undefined);
                 }}
               >
-                Change Number
+                {channel === 'phone' ? 'Change Number' : 'Change Email'}
               </Button>
             </div>
           </form>

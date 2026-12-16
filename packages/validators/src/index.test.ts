@@ -33,4 +33,19 @@ describe('@rozora/validators', () => {
     expect(() => otpVerifySchema.parse({ phone: '+919876543210', otp: '12345' })).toThrow();
     expect(() => otpVerifySchema.parse({ phone: '+919876543210', otp: 'abcdef' })).toThrow();
   });
+
+  it('accepts exactly one OTP destination (phone xor email) and normalizes email', () => {
+    expect(otpSendSchema.parse({ email: 'User@Example.COM ', role: 'EMPLOYER' }).email).toBe(
+      'user@example.com',
+    );
+    expect(otpVerifySchema.parse({ email: 'user@example.com', otp: '123456' }).email).toBe(
+      'user@example.com',
+    );
+    expect(() =>
+      otpSendSchema.parse({ phone: '+919876543210', email: 'user@example.com', role: 'WORKER' }),
+    ).toThrow();
+    expect(() => otpSendSchema.parse({ role: 'WORKER' })).toThrow();
+    expect(() => otpSendSchema.parse({ email: 'not-an-email', role: 'WORKER' })).toThrow();
+    expect(() => otpSendSchema.parse({ email: 'user@example.com', role: 'ADMIN' })).toThrow();
+  });
 });

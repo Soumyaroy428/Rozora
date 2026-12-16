@@ -2,6 +2,14 @@ import { z } from 'zod';
 
 export const phoneSchema = z.string().regex(/^\+91\d{10}$/, 'Must be a valid +91 phone number');
 
+/** Email address for OTP login (mirrors `@rozora/validators` `emailSchema`). */
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address')
+  .max(254);
+
 /**
  * Strict Indian E.164 mobile validator mirroring the backend contract in
  * `@rozora/validators` (`indianPhoneSchema`): +91 followed by 10 digits

@@ -1,18 +1,23 @@
 'use client';
 
 import { ApiClientError } from '@rozora/api-client';
-import { phoneSchema } from '@rozora/validation';
+import { emailSchema, phoneSchema } from '@rozora/validation';
 import Link from 'next/link';
 import { useRouter, useSearchParams } from 'next/navigation';
 import { useEffect, useState } from 'react';
 import { useAdminAuth } from '../../components/admin-auth-provider';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner } from '../../components/ui/primitives';
-import { AdminAccessDeniedError, requestAdminOtp, signInAdmin } from '../../lib/admin-auth';
+import {
+  AdminAccessDeniedError,
+  requestAdminEmailOtp,
+  requestAdminOtp,
+  signInAdmin,
+} from '../../lib/admin-auth';
 
 function describeAuthError(err: unknown, fallback: string): string {
   if (err instanceof AdminAccessDeniedError) {
-    return 'This phone is not an authorized admin account. Admin access is provisioned by Rozora and cannot be self-registered.';
+    return 'This account is not an authorized admin account. Admin access is provisioned by Rozora and cannot be self-registered.';
   }
   if (err instanceof ApiClientError) {
     if (err.code === 'RATE_LIMITED') return err.message;
@@ -33,7 +38,9 @@ export function AdminSignInForm() {
   const searchParams = useSearchParams();
   const { status, user, adoptSession, signOut } = useAdminAuth();
 
+  const [channel, setChannel] = useState<'phone' | 'email'>('phone');
   const [phone, setPhone] = useState('+91');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
   const [step, setStep] = useState<'phone' | 'otp'>('phone');
   const [loading, setLoading] = useState(false);
@@ -58,9 +65,14 @@ export function AdminSignInForm() {
 
   async function handleSendOtp(e?: React.FormEvent) {
     e?.preventDefault();
-    const parsed = phoneSchema.safeParse(phone.trim());
+    const schema = channel === 'phone' ? phoneSchema : emailSchema;
+    const raw = (channel === 'phone' ? phone : email).trim();
+    const parsed = schema.safeParse(raw);
     if (!parsed.success) {
-      setFieldError(parsed.error.issues[0]?.message ?? 'Enter a valid +91 phone number');
+      setFieldError(
+        parsed.error.issues[0]?.message ??
+          (channel === 'phone' ? 'Enter a valid +91 phone number' : 'Enter a valid email address'),
+      );
       return;
     }
 
@@ -69,7 +81,10 @@ export function AdminSignInForm() {
     setNotice(null);
     setLoading(true);
     try {
-      const res = await requestAdminOtp(parsed.data);
+      const res =
+        channel === 'phone'
+          ? await requestAdminOtp(parsed.data)
+          : await requestAdminEmailOtp(parsed.data);
       setStep('otp');
       setCooldown(res.retryAfterSeconds > 0 ? res.retryAfterSeconds : 30);
     } catch (err) {
@@ -90,7 +105,9 @@ export function AdminSignInForm() {
     setError(null);
     setLoading(true);
     try {
-      const result = await signInAdmin(phone.trim(), otp.trim());
+      const destination =
+        channel === 'phone' ? { phone: phone.trim() } : { email: email.trim().toLowerCase() };
+      const result = await signInAdmin(destination, otp.trim());
       adoptSession(result.session);
       router.replace('/');
     } catch (err) {
@@ -165,17 +182,55 @@ export function AdminSignInForm() {
       <Card>
         {step === 'phone' ? (
           <form onSubmit={handleSendOtp} className="grid gap-4">
-            <TextField
-              id="admin-phone"
-              label="Admin mobile (+91)"
-              type="tel"
-              inputMode="tel"
-              autoComplete="tel"
-              placeholder="+919000000000"
-              value={phone}
-              onChange={(e) => setPhone(e.target.value)}
-              error={fieldError}
-            />
+            <div className="flex gap-2" role="tablist" aria-label="Sign-in method">
+              <Button
+                type="button"
+                variant={channel === 'phone' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setChannel('phone');
+                  setFieldError(undefined);
+                }}
+                disabled={loading}
+              >
+                Mobile OTP
+              </Button>
+              <Button
+                type="button"
+                variant={channel === 'email' ? 'primary' : 'secondary'}
+                onClick={() => {
+                  setChannel('email');
+                  setFieldError(undefined);
+                }}
+                disabled={loading}
+              >
+                Email OTP
+              </Button>
+            </div>
+            {channel === 'phone' ? (
+              <TextField
+                id="admin-phone"
+                label="Admin mobile (+91)"
+                type="tel"
+                inputMode="tel"
+                autoComplete="tel"
+                placeholder="+919000000000"
+                value={phone}
+                onChange={(e) => setPhone(e.target.value)}
+                error={fieldError}
+              />
+            ) : (
+              <TextField
+                id="admin-email"
+                label="Admin email"
+                type="email"
+                inputMode="email"
+                autoComplete="email"
+                placeholder="ops@rozora.example"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
+                error={fieldError}
+              />
+            )}
             <Button type="submit" disabled={loading}>
               {loading ? 'Sending OTP…' : 'Send OTP'}
             </Button>
@@ -183,8 +238,11 @@ export function AdminSignInForm() {
         ) : (
           <form onSubmit={handleVerifyOtp} className="grid gap-4">
             <div className="rounded-lg bg-slate-50 px-3 py-2 text-xs text-slate-600">
-              OTP sent to <span className="font-semibold text-slate-900">{phone.trim()}</span>. It
-              expires in 5 minutes.
+              OTP sent to{' '}
+              <span className="font-semibold text-slate-900">
+                {channel === 'phone' ? phone.trim() : email.trim()}
+              </span>
+              . It expires in 5 minutes.
             </div>
             <TextField
               id="admin-otp"
@@ -222,7 +280,7 @@ export function AdminSignInForm() {
                 }}
                 disabled={loading}
               >
-                Change number
+                {channel === 'phone' ? 'Change number' : 'Change email'}
               </Button>
             </div>
           </form>

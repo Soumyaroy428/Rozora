@@ -11,6 +11,7 @@ export interface EmployerSession {
     id: string;
     role: string;
     phone: string;
+    email?: string | null;
     fullName?: string;
     kycStatus?: string;
   };

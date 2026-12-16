@@ -11,15 +11,43 @@ export const indianPhoneSchema = z
 /** Public OTP signup/login roles (ADMIN cannot self-register via OTP). */
 export const publicAuthRoleSchema = z.enum(['WORKER', 'EMPLOYER']);
 
-export const otpSendSchema = z.object({
-  phone: indianPhoneSchema,
-  role: publicAuthRoleSchema.default('WORKER'),
-});
+/** Email address for OTP login (normalized to lowercase, trimmed). */
+export const emailSchema = z
+  .string()
+  .trim()
+  .toLowerCase()
+  .email('Enter a valid email address')
+  .max(254);
 
-export const otpVerifySchema = z.object({
-  phone: indianPhoneSchema,
-  otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
-});
+/**
+ * OTP destination: exactly one of phone (SMS) or email. Phone remains the
+ * primary identity; email is an alternate login for accounts that link one.
+ * (Union kept for type documentation; the object schemas below enforce it.)
+ */
+export type OtpDestination =
+  { phone: string; email?: undefined } | { phone?: undefined; email: string };
+
+export const otpSendSchema = z
+  .object({
+    phone: indianPhoneSchema.optional(),
+    email: emailSchema.optional(),
+    role: publicAuthRoleSchema.default('WORKER'),
+  })
+  .refine((value) => Boolean(value.phone) !== Boolean(value.email), {
+    message: 'Provide exactly one of phone or email',
+    path: ['phone'],
+  });
+
+export const otpVerifySchema = z
+  .object({
+    phone: indianPhoneSchema.optional(),
+    email: emailSchema.optional(),
+    otp: z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code'),
+  })
+  .refine((value) => Boolean(value.phone) !== Boolean(value.email), {
+    message: 'Provide exactly one of phone or email',
+    path: ['phone'],
+  });
 
 export const refreshTokenSchema = z.object({
   refreshToken: z.string().min(20, 'Invalid refresh token format'),

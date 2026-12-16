@@ -7,6 +7,7 @@ export interface AdminUser {
   id: string;
   role: string;
   phone: string;
+  email?: string | null;
   fullName?: string;
   kycStatus?: string;
 }
@@ -61,6 +62,7 @@ export function clearAdminSession(): void {
  * cannot self-register. For an existing admin phone the requested role is
  * ignored at verify time — the role stored on the user (ADMIN) wins. Unknown
  * phones would become WORKER accounts and are denied by the admin checks below.
+ * Email works the same way for accounts with a linked email.
  */
 export async function requestAdminOtp(
   phone: string,
@@ -68,6 +70,15 @@ export async function requestAdminOtp(
   return new HttpClient(ADMIN_API_BASE).request('/api/v1/auth/otp/send', {
     method: 'POST',
     body: JSON.stringify({ phone, role: 'WORKER' }),
+  });
+}
+
+export async function requestAdminEmailOtp(
+  email: string,
+): Promise<{ otpSent: boolean; retryAfterSeconds: number }> {
+  return new HttpClient(ADMIN_API_BASE).request('/api/v1/auth/otp/send', {
+    method: 'POST',
+    body: JSON.stringify({ email, role: 'WORKER' }),
   });
 }
 
@@ -105,12 +116,15 @@ async function revokeAdminRefreshToken(refreshToken: string): Promise<void> {
  * Verifies the OTP, then checks the server-confirmed identity and the
  * ADMIN-only endpoint. A non-admin session is revoked and never stored.
  */
-export async function signInAdmin(phone: string, otp: string): Promise<AdminLoginResult> {
+export async function signInAdmin(
+  destination: { phone: string } | { email: string },
+  otp: string,
+): Promise<AdminLoginResult> {
   const session = await new HttpClient(ADMIN_API_BASE).request<AdminSession>(
     '/api/v1/auth/otp/verify',
     {
       method: 'POST',
-      body: JSON.stringify({ phone, otp }),
+      body: JSON.stringify({ ...destination, otp }),
     },
   );
 

@@ -28,8 +28,12 @@ import { QrService } from './services/qr-service.js';
 import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
 import { KycService } from './services/kyc-service.js';
 import {
+  DevSandboxEmailOtpProvider,
   DevSandboxOtpProvider,
   Msg91OtpProvider,
+  ResendEmailOtpProvider,
+  SendGridEmailOtpProvider,
+  type EmailOtpProvider,
   type OtpProvider,
 } from './services/otp-provider.js';
 import { OtpService } from './services/otp-service.js';
@@ -45,6 +49,7 @@ export interface BuildAppOptions {
   redis?: Redis;
   healthDeps?: HealthDeps;
   otpProvider?: OtpProvider;
+  emailOtpProvider?: EmailOtpProvider;
   kycProvider?: KycProviderAdapter;
   sessionService?: SessionService;
   logger?: boolean;
@@ -156,7 +161,18 @@ export async function buildApp(options: BuildAppOptions): Promise<{
       env.NODE_ENV,
     ));
 
-  const otpService = new OtpService(prisma, redis, otpProvider);
+  const otpService = new OtpService(
+    prisma,
+    redis,
+    otpProvider,
+    undefined,
+    options.emailOtpProvider ??
+      (env.RESEND_API_KEY && env.EMAIL_FROM
+        ? new ResendEmailOtpProvider(env.RESEND_API_KEY, env.EMAIL_FROM)
+        : env.SENDGRID_API_KEY && env.EMAIL_FROM
+          ? new SendGridEmailOtpProvider(env.SENDGRID_API_KEY, env.EMAIL_FROM)
+          : new DevSandboxEmailOtpProvider()),
+  );
   const kycService = new KycService(prisma, options.kycProvider ?? new SandboxKycProvider());
   const escrowService = new EscrowService(prisma);
   const payinService = new PayinService(prisma);

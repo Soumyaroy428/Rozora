@@ -21,6 +21,7 @@ export interface SessionUser {
   role: UserRole;
   kycStatus: KycStatus;
   phone: string;
+  email?: string | null;
 }
 
 export interface SessionTokens {
@@ -174,7 +175,14 @@ export class SessionService {
 
     const user = await this.prisma.user.findUnique({
       where: { id: family.userId },
-      select: { id: true, role: true, kycStatus: true, phone: true, suspendedUntil: true },
+      select: {
+        id: true,
+        role: true,
+        kycStatus: true,
+        phone: true,
+        email: true,
+        suspendedUntil: true,
+      },
     });
 
     if (!user || (user.suspendedUntil && user.suspendedUntil > new Date())) {
@@ -196,6 +204,7 @@ export class SessionService {
       role: user.role,
       kycStatus: user.kycStatus,
       phone: user.phone,
+      email: user.email,
     };
 
     const accessToken = await this.signAccessToken(sessionUser);

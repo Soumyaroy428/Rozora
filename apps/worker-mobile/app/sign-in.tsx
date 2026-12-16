@@ -15,7 +15,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
-import { indianPhoneSchema, otpCodeSchema } from '@rozora/validation';
+import { emailSchema, indianPhoneSchema, otpCodeSchema } from '@rozora/validation';
 import { saveSessionTokens } from '../src/lib/auth';
 import { setOnboardingCompleted, setWelcomeSeen } from '../src/lib/onboarding';
 import {
@@ -32,9 +32,11 @@ const OTP_TTL_SECONDS = 300;
 const RESEND_COOLDOWN_SECONDS = 30;
 
 const phoneFormSchema = z.object({ phone: indianPhoneSchema });
+const emailFormSchema = z.object({ email: emailSchema });
 const otpFormSchema = z.object({ otp: otpCodeSchema });
 
 type PhoneFormValues = z.infer<typeof phoneFormSchema>;
+type EmailFormValues = z.infer<typeof emailFormSchema>;
 type OtpFormValues = z.infer<typeof otpFormSchema>;
 
 interface OtpSendResponse {
@@ -45,7 +47,7 @@ interface OtpSendResponse {
 interface OtpVerifyResponse {
   accessToken: string;
   refreshToken: string;
-  user: { id: string; phone: string; role: string; kycStatus: string };
+  user: { id: string; phone: string; email?: string | null; role: string; kycStatus: string };
 }
 
 function describeApiError(err: unknown, fallback: string): string {
@@ -77,7 +79,9 @@ export default function WorkerSignInScreen() {
   const modeParam = Array.isArray(params.mode) ? params.mode[0] : params.mode;
   const isRegister = modeParam === 'register';
   const [phase, setPhase] = useState<'phone' | 'otp'>('phone');
+  const [channel, setChannel] = useState<'phone' | 'email'>('phone');
   const [sentPhone, setSentPhone] = useState('');
+  const [sentEmail, setSentEmail] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
@@ -88,6 +92,12 @@ export default function WorkerSignInScreen() {
   const phoneForm = useForm<PhoneFormValues>({
     resolver: zodResolver(phoneFormSchema),
     defaultValues: { phone: '+91' },
+    mode: 'onBlur',
+  });
+
+  const emailForm = useForm<EmailFormValues>({
+    resolver: zodResolver(emailFormSchema),
+    defaultValues: { email: '' },
     mode: 'onBlur',
   });
 
@@ -108,16 +118,21 @@ export default function WorkerSignInScreen() {
     return () => clearInterval(id);
   }, [hasActiveTimer]);
 
-  async function handleSendOtp(values: PhoneFormValues) {
+  async function handleSendOtp(values: PhoneFormValues | EmailFormValues) {
     if (sending) return;
     setServerError(null);
     setSending(true);
     try {
+      const destination =
+        channel === 'phone'
+          ? { phone: (values as PhoneFormValues).phone }
+          : { email: (values as EmailFormValues).email.trim().toLowerCase() };
       const res = await http.request<OtpSendResponse>('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: values.phone, role: 'WORKER' }),
+        body: JSON.stringify({ ...destination, role: 'WORKER' }),
       });
-      setSentPhone(values.phone);
+      if (channel === 'phone') setSentPhone((values as PhoneFormValues).phone);
+      else setSentEmail((values as EmailFormValues).email.trim().toLowerCase());
       setPhase('otp');
       otpForm.setValue('otp', '');
       setCooldownSeconds(res.retryAfterSeconds || RESEND_COOLDOWN_SECONDS);
@@ -137,10 +152,20 @@ export default function WorkerSignInScreen() {
     setServerError(null);
     setVerifying(true);
     try {
+      const destination = channel === 'phone' ? { phone: sentPhone } : { email: sentEmail };
       const res = await http.request<OtpVerifyResponse>('/api/v1/auth/otp/verify', {
         method: 'POST',
-        body: JSON.stringify({ phone: sentPhone, otp: values.otp }),
+        body: JSON.stringify({ ...destination, otp: values.otp }),
       });
+      // D12 hardening: never enter the worker shell on a non-WORKER session.
+      if (res.user?.role && res.user.role !== 'WORKER') {
+        setServerError(
+          'This account is not a worker account. Sign in with your worker mobile or linked email.',
+        );
+        otpForm.setValue('otp', '');
+        setPhase('phone');
+        return;
+      }
       await saveSessionTokens({
         accessToken: res.accessToken,
         refreshToken: res.refreshToken,
@@ -176,18 +201,26 @@ export default function WorkerSignInScreen() {
   }
 
   async function handleResend() {
-    if (sending || cooldownSeconds > 0 || !sentPhone) return;
-    await handleSendOtp({ phone: sentPhone });
+    if (sending || cooldownSeconds > 0) return;
+    if (channel === 'phone') {
+      if (!sentPhone) return;
+      await handleSendOtp({ phone: sentPhone });
+    } else {
+      if (!sentEmail) return;
+      await handleSendOtp({ email: sentEmail });
+    }
   }
 
   function handleUseDifferentNumber() {
     setPhase('phone');
     setServerError(null);
     otpForm.setValue('otp', '');
-    phoneForm.setValue('phone', sentPhone || '+91');
+    if (channel === 'phone') phoneForm.setValue('phone', sentPhone || '+91');
+    else emailForm.setValue('email', sentEmail || '');
   }
 
   const phoneError = phoneForm.formState.errors.phone?.message;
+  const emailError = emailForm.formState.errors.email?.message;
   const otpError = otpForm.formState.errors.otp?.message;
   const busy = sending || verifying;
 
@@ -215,15 +248,21 @@ export default function WorkerSignInScreen() {
             {phase === 'phone'
               ? isRegister
                 ? 'Create your worker account'
-                : 'Sign in with your phone'
+                : channel === 'phone'
+                  ? 'Sign in with your phone'
+                  : 'Sign in with your email'
               : 'Enter the 6-digit code'}
           </Text>
           <Text style={[MOBILE_TYPOGRAPHY.muted, { lineHeight: 21 }]}>
             {phase === 'phone'
-              ? isRegister
-                ? "Enter your mobile number to register. We'll send a one-time code — your worker account is created automatically after verification."
-                : "We'll send a one-time code to verify your number. New workers are registered automatically after verification."
-              : `Code sent to ${sentPhone}. It expires in 5 minutes.`}
+              ? channel === 'phone'
+                ? isRegister
+                  ? "Enter your mobile number to register. We'll send a one-time code — your worker account is created automatically after verification."
+                  : "We'll send a one-time code to verify your number. New workers are registered automatically after verification."
+                : isRegister
+                  ? "Enter your email to register. We'll send a one-time code — your worker account is created automatically after verification."
+                  : "We'll send a one-time code to your linked email. New workers are registered automatically after verification."
+              : `Code sent to ${channel === 'phone' ? sentPhone : sentEmail}. It expires in 5 minutes.`}
           </Text>
 
           {serverError && (
@@ -240,40 +279,129 @@ export default function WorkerSignInScreen() {
 
           {phase === 'phone' && (
             <View style={{ gap: 12 }}>
-              <Controller
-                control={phoneForm.control}
-                name="phone"
-                render={({ field: { onChange, onBlur, value } }) => (
-                  <TextInput
-                    value={value}
-                    onChangeText={onChange}
-                    onBlur={onBlur}
-                    placeholder="+91XXXXXXXXXX"
-                    placeholderTextColor={ROZORA_COLORS.textMuted}
-                    keyboardType="phone-pad"
-                    autoComplete="tel"
-                    textContentType="telephoneNumber"
-                    maxLength={13}
-                    returnKeyType="done"
-                    editable={!busy}
-                    accessibilityLabel="Mobile number with country code"
-                    accessibilityHint="Enter your 10-digit Indian mobile number starting with 6 to 9, prefixed with +91"
-                    style={mobileStyles.input}
-                    onSubmitEditing={phoneForm.handleSubmit(handleSendOtp)}
-                  />
-                )}
-              />
-              {phoneError && (
-                <Text
-                  style={mobileStyles.errorText}
-                  accessibilityLabel={phoneError}
-                  accessibilityLiveRegion="polite"
+              <View style={{ flexDirection: 'row', gap: 8 }}>
+                <Pressable
+                  onPress={() => setChannel('phone')}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in with mobile OTP"
+                  accessibilityState={{ disabled: busy, selected: channel === 'phone' }}
+                  style={[
+                    mobileStyles.buttonBase,
+                    channel === 'phone' ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
+                    { flex: 1 },
+                  ]}
                 >
-                  {phoneError}
-                </Text>
+                  <Text
+                    style={
+                      channel === 'phone'
+                        ? mobileStyles.buttonTextLight
+                        : mobileStyles.buttonTextDark
+                    }
+                  >
+                    Mobile OTP
+                  </Text>
+                </Pressable>
+                <Pressable
+                  onPress={() => setChannel('email')}
+                  disabled={busy}
+                  accessibilityRole="button"
+                  accessibilityLabel="Sign in with email OTP"
+                  accessibilityState={{ disabled: busy, selected: channel === 'email' }}
+                  style={[
+                    mobileStyles.buttonBase,
+                    channel === 'email' ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
+                    { flex: 1 },
+                  ]}
+                >
+                  <Text
+                    style={
+                      channel === 'email'
+                        ? mobileStyles.buttonTextLight
+                        : mobileStyles.buttonTextDark
+                    }
+                  >
+                    Email OTP
+                  </Text>
+                </Pressable>
+              </View>
+              {channel === 'phone' ? (
+                <>
+                  <Controller
+                    control={phoneForm.control}
+                    name="phone"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="+91XXXXXXXXXX"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        keyboardType="phone-pad"
+                        autoComplete="tel"
+                        textContentType="telephoneNumber"
+                        maxLength={13}
+                        returnKeyType="done"
+                        editable={!busy}
+                        accessibilityLabel="Mobile number with country code"
+                        accessibilityHint="Enter your 10-digit Indian mobile number starting with 6 to 9, prefixed with +91"
+                        style={mobileStyles.input}
+                        onSubmitEditing={phoneForm.handleSubmit(handleSendOtp)}
+                      />
+                    )}
+                  />
+                  {phoneError && (
+                    <Text
+                      style={mobileStyles.errorText}
+                      accessibilityLabel={phoneError}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {phoneError}
+                    </Text>
+                  )}
+                </>
+              ) : (
+                <>
+                  <Controller
+                    control={emailForm.control}
+                    name="email"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="you@example.com"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        keyboardType="email-address"
+                        autoComplete="email"
+                        textContentType="emailAddress"
+                        autoCapitalize="none"
+                        returnKeyType="done"
+                        editable={!busy}
+                        accessibilityLabel="Email address"
+                        accessibilityHint="Enter the email linked to your worker account, or any email to register"
+                        style={mobileStyles.input}
+                        onSubmitEditing={emailForm.handleSubmit(handleSendOtp)}
+                      />
+                    )}
+                  />
+                  {emailError && (
+                    <Text
+                      style={mobileStyles.errorText}
+                      accessibilityLabel={emailError}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {emailError}
+                    </Text>
+                  )}
+                </>
               )}
               <Pressable
-                onPress={phoneForm.handleSubmit(handleSendOtp)}
+                onPress={
+                  channel === 'phone'
+                    ? phoneForm.handleSubmit(handleSendOtp)
+                    : emailForm.handleSubmit(handleSendOtp)
+                }
                 disabled={busy || cooldownSeconds > 0}
                 accessibilityRole="button"
                 accessibilityLabel="Send OTP"
@@ -421,7 +549,9 @@ export default function WorkerSignInScreen() {
                 onPress={handleUseDifferentNumber}
                 disabled={busy}
                 accessibilityRole="button"
-                accessibilityLabel="Use a different phone number"
+                accessibilityLabel={
+                  channel === 'phone' ? 'Use a different phone number' : 'Use a different email'
+                }
                 accessibilityState={{ disabled: busy }}
                 style={[
                   mobileStyles.buttonBase,
@@ -429,7 +559,9 @@ export default function WorkerSignInScreen() {
                   busy && { opacity: 0.55 },
                 ]}
               >
-                <Text style={mobileStyles.buttonTextDark}>Use a different number</Text>
+                <Text style={mobileStyles.buttonTextDark}>
+                  {channel === 'phone' ? 'Use a different number' : 'Use a different email'}
+                </Text>
               </Pressable>
             </View>
           )}

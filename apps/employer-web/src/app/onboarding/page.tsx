@@ -3,16 +3,24 @@
 import Link from 'next/link';
 import { useEffect, useState } from 'react';
 import { DEFAULT_GEOFENCE_RADIUS_M } from '@rozora/constants';
-import { phoneSchema } from '@rozora/validation';
+import { emailSchema, phoneSchema } from '@rozora/validation';
 import { Button, TextField } from '../../components/ui/form-controls';
 import { Badge, Card, ErrorBanner, SuccessBanner } from '../../components/ui/primitives';
-import { apiRequest, getSession, saveSession, type EmployerSession } from '../../lib/api';
+import {
+  apiRequest,
+  clearSession,
+  getSession,
+  saveSession,
+  type EmployerSession,
+} from '../../lib/api';
 
 export default function EmployerOnboardingPage() {
   const [step, setStep] = useState<1 | 2 | 3>(1);
   const [otpSent, setOtpSent] = useState(false);
+  const [channel, setChannel] = useState<'phone' | 'email'>('phone');
   const [fullName, setFullName] = useState('');
   const [phone, setPhone] = useState('+91');
+  const [email, setEmail] = useState('');
   const [otp, setOtp] = useState('');
 
   const [storeName, setStoreName] = useState('');
@@ -38,19 +46,30 @@ export default function EmployerOnboardingPage() {
   async function handleRequestOtp(e: React.FormEvent) {
     e.preventDefault();
     setError(null);
-    const parsed = phoneSchema.safeParse(phone.trim());
+    const schema = channel === 'phone' ? phoneSchema : emailSchema;
+    const raw = (channel === 'phone' ? phone : email).trim();
+    const parsed = schema.safeParse(raw);
     if (!parsed.success) {
-      setError(parsed.error.issues[0]?.message ?? 'Invalid phone number');
+      setError(
+        parsed.error.issues[0]?.message ??
+          (channel === 'phone' ? 'Invalid phone number' : 'Invalid email address'),
+      );
       return;
     }
     setLoading(true);
     try {
       await apiRequest('/api/v1/auth/otp/send', {
         method: 'POST',
-        body: JSON.stringify({ phone: parsed.data, role: 'EMPLOYER' }),
+        body: JSON.stringify(
+          channel === 'phone'
+            ? { phone: parsed.data, role: 'EMPLOYER' }
+            : { email: parsed.data, role: 'EMPLOYER' },
+        ),
       });
       setOtpSent(true);
-      setStatusMsg('OTP sent to your mobile number.');
+      setStatusMsg(
+        channel === 'phone' ? 'OTP sent to your mobile number.' : 'OTP sent to your email address.',
+      );
     } catch (err) {
       setError(err instanceof Error ? err.message : 'Failed to send OTP');
     } finally {
@@ -67,10 +86,20 @@ export default function EmployerOnboardingPage() {
     }
     setLoading(true);
     try {
+      const destination =
+        channel === 'phone' ? { phone: phone.trim() } : { email: email.trim().toLowerCase() };
       const res = await apiRequest<EmployerSession>('/api/v1/auth/otp/verify', {
         method: 'POST',
-        body: JSON.stringify({ phone: phone.trim(), otp: otp.trim() }),
+        body: JSON.stringify({ ...destination, otp: otp.trim() }),
       });
+      // D12 fix: reject non-EMPLOYER sessions client-side too.
+      if (res.user?.role && res.user.role !== 'EMPLOYER') {
+        clearSession();
+        setError(
+          'This account is not an employer account. Please sign in with an employer account.',
+        );
+        return;
+      }
       saveSession(res);
       if (fullName.trim().length >= 2) {
         try {
@@ -203,7 +232,7 @@ export default function EmployerOnboardingPage() {
           {!otpSent ? (
             <form onSubmit={handleRequestOtp} className="grid gap-4">
               <h2 className="text-lg font-bold text-slate-900">
-                Step 1: Register or Sign In with Phone
+                Step 1: Register or Sign In with {channel === 'phone' ? 'Phone' : 'Email'}
               </h2>
               <TextField
                 id="onboard-full-name"
@@ -212,14 +241,47 @@ export default function EmployerOnboardingPage() {
                 onChange={(e) => setFullName(e.target.value)}
                 placeholder="Rajesh Store Pvt Ltd"
               />
-              <TextField
-                id="onboard-phone"
-                label="Mobile Number (+91)"
-                value={phone}
-                onChange={(e) => setPhone(e.target.value)}
-                placeholder="+919830011223"
-                required
-              />
+              <div className="flex gap-2" role="tablist" aria-label="Sign-in method">
+                <Button
+                  type="button"
+                  variant={channel === 'phone' ? 'primary' : 'secondary'}
+                  onClick={() => setChannel('phone')}
+                >
+                  Mobile OTP
+                </Button>
+                <Button
+                  type="button"
+                  variant={channel === 'email' ? 'primary' : 'secondary'}
+                  onClick={() => setChannel('email')}
+                >
+                  Email OTP
+                </Button>
+              </div>
+              {channel === 'phone' ? (
+                <TextField
+                  id="onboard-phone"
+                  label="Mobile Number (+91)"
+                  type="tel"
+                  inputMode="tel"
+                  autoComplete="tel"
+                  value={phone}
+                  onChange={(e) => setPhone(e.target.value)}
+                  placeholder="+919830011223"
+                  required
+                />
+              ) : (
+                <TextField
+                  id="onboard-email"
+                  label="Email Address"
+                  type="email"
+                  inputMode="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  placeholder="owner@store.example"
+                  required
+                />
+              )}
               <Button type="submit" disabled={loading}>
                 {loading ? 'Sending OTP...' : 'Send OTP'}
               </Button>
@@ -255,7 +317,7 @@ export default function EmployerOnboardingPage() {
                     setError(null);
                   }}
                 >
-                  Change Number
+                  {channel === 'phone' ? 'Change Number' : 'Change Email'}
                 </Button>
               </div>
             </form>

@@ -29,6 +29,7 @@ export interface SessionTokens {
 export interface SessionUser {
   id: string;
   phone: string;
+  email?: string | null;
   role: string;
   kycStatus: string;
   fullName?: string;
@@ -110,6 +111,11 @@ export async function restoreSession(
   async function fetchMe(token: string): Promise<SessionUser> {
     http.setToken(token);
     const res = await http.request<{ user: SessionUser }>('/api/v1/me');
+    // D12 hardening: a non-WORKER session must never enter the worker shell.
+    if (res.user?.role && res.user.role !== 'WORKER') {
+      await clearSessionTokens();
+      throw new ApiClientError(403, 'FORBIDDEN', 'This account is not a worker account');
+    }
     return res.user;
   }
 
