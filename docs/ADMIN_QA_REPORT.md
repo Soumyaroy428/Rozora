@@ -439,6 +439,59 @@ compose up -d` (daemon down), `migrate:dev`/`seed` and DB-backed suites
 (no running Postgres/Redis). Docs now say exactly that instead of implying
 a one-command boot. No code changes.
 
+## CP-123 final product acceptance review
+
+Verdict up front: **NOT production-ready.** The frontend honestly presents
+every surface, but critical flows remain blocked backend-side (D1 audit
+read, D2 ADMIN read APIs, D18 attendance routes, D23/D24 payment
+initiation). Screenshots for this review: dashboard live metrics and audit
+gated state captured in-browser this session (mock API).
+
+### Corrected traceability (supersedes the CP-04 table, which claimed
+
+`READY` for unregistered routes such as admin KYC review)
+
+| Req                                       | Status CP-123                                                  | Evidence                                                     |
+| ----------------------------------------- | -------------------------------------------------------------- | ------------------------------------------------------------ |
+| REQ-AUTH-01 OTP login/refresh             | Implemented + tested                                           | auth/session CI suites; admin sign-in live (CP-83/108/109)   |
+| REQ-EMP-01 stores/geofence                | Implemented + tested                                           | stores routes CI-tested incl. QR-seed ownership              |
+| REQ-EMP-02 rotating QR                    | Implemented (display conflict D19)                             | qr-seed CI-tested; employer renders digits as text           |
+| REQ-EMP-03 wallet/top-up                  | Implemented (sandbox only, D22/D23)                            | payin CI suites; wallet fields mismatch open                 |
+| REQ-EMP-04 publish/edit/cancel shift      | Implemented + tested                                           | shifts CI suites (hold/edit/cancel-refund, 402)              |
+| REQ-EMP-05 shift roster                   | **Blocked** (D17)                                              | No roster endpoint; employer sees counts only                |
+| REQ-WRK-01 KYC submission                 | Implemented + tested                                           | kyc routes CI-tested; admin review is gated (below)          |
+| REQ-WRK-02 discovery/claim                | Implemented + tested                                           | discovery + stampede CI suites                               |
+| REQ-WRK-03 QR+GPS+selfie check-in/out     | **Blocked over HTTP (D18)**                                    | Service logic CI-tested; no routes; mobile degrades honestly |
+| REQ-WRK-04 bookings/payouts/notifications | Partial: bookings read live; payouts/notifications **blocked** | earnings screen honest-unavailable (CP-112)                  |
+| REQ-ADM-01 pending KYC review             | **Blocked** (gated shells CP-93/94)                            | No admin KYC read/decision routes                            |
+| REQ-ADM-02 disputes + audit logs          | **Blocked** (D1, CP-98/104)                                    | No dispute/audit routes; service-only logic                  |
+
+### Feature classification
+
+- **Implemented + tested (CI):** OTP auth + sessions + RBAC matrix, stores +
+  QR seed, shift publish/discovery/claim/cancel-refund, escrow/ledger
+  settlement math, pay-in webhook settlement, payout webhook advancement,
+  attendance service rules, signed-URL issuance/verification, admin console
+  shells/gates/registry, live polling, error boundary, a11y fixes, env
+  examples, root docs.
+- **Implemented, untested branches:** trust gate 403, booking cancel,
+  refund replay/insufficient branches, payout FAILED/REVERSED, drift
+  nonzero/missing-account, storage fallback — each registered in its
+  checkpoint matrix.
+- **Blocked (backend absent):** D1/D2 ADMIN reads, D18 attendance routes,
+  D24 payout initiation, D27 realtime transport, D29 real object storage.
+- **Deferred by scope:** standby UI, referral UI, GST invoice UI, MCP copilot
+  (V2 list in `FRONTEND_DOCUMENTATION_REVIEW.md`).
+- **Not started:** payment reconciliation runs, fraud flags, settings
+  write paths, role management — all require backend design first.
+
+### Checkpoint ledger state
+
+CP-82 to CP-122 are recorded `APPROVED` (early) or `APPROVAL_PENDING`
+(readiness/QA checkpoints) in `FRONTEND_PROGRESS.md`; none claims live
+domain functionality that the backend does not have. CI on pushed commits
+through CP-121 is green (CP-122 in progress at review time).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
