@@ -337,6 +337,24 @@ behaviour change for less than it saves (recorded as D38 options below).
 | Unnecessary requests | PASS: gated pages send zero domain requests (verified per checkpoint); dashboard fires health + ping only; `/live` polls those two at 15s and pauses hidden. No polling exists anywhere else except the employer QR countdown (not a request loop).                                                                                                            |
 | Before/after         | No code change in CP-118, so no delta to claim. Recorded future levers (D38): strip the ~110KB polyfill chunk if browser-support policy allows; move the shell `NavIcon` switch to a data-driven icon map to shrink the shared client chunk; add `experimental.optimizePackageImports` only if a heavy lib is ever adopted. Each needs its own measurement PR. |
 
+## CP-119 error and observability review
+
+**Code change shipped:** `apps/admin-web/src/app/error.tsx` — a safe route
+error boundary (reset + dashboard recovery, error detail never rendered,
+only `digest` shown). Verified live: induced 500s on `/me` + admin ping
+degrade to the sign-in gate with the session cleared and no stack/message
+leakage; restoring services + reseeding recovers to the dashboard; an
+unknown route shows the default 404 with no leaks; console contained only
+the induced 404 resource error.
+
+| Area                  | Verdict                                                                                                                                                                                                                              |
+| --------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------ |
+| Client classification | PASS: `describeAdminError` maps 401→session (redirect only here), 403→permission denial that never re-logins, 404→unavailable honesty, RATE_LIMITED passthrough; generic errors surface server `message` but never request payloads. |
+| Recovery paths        | PASS: session expiry event → sign-in with reason; /live Check-now + auto-retry + last-known values (CP-113); sign-in OTP copy guides retry; new error boundary gives reset/dashboard recovery for render faults.                     |
+| Sensitive logging     | PASS: zero console calls in admin/employer/mobile frontend source; server logs only unhandled errors via `req.log.error({err, requestId})` — no body/header/token logging found. Non-production 500 message echo is D36.             |
+| Server envelopes      | PASS: uniform `{success,data:null,error:{code,message},requestId}`; Zod failures name fields only (`VALIDATION_ERROR`, CI-tested); production 500s are generic.                                                                      |
+| Error boundaries      | FIXED: no `error.tsx`/`global-error.tsx`/`not-found.tsx` existed, so render faults fell to Next defaults. New boundary covers route errors; a branded `not-found` remains a cosmetic follow-up (default 404 verified leak-free).     |
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -390,6 +408,9 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D37 | Minor | Dense readiness-matrix links/buttons are desktop-sized touch targets (below 44px in places). Acceptable for the desktop-first internal console; revisit with real-device testing before any mobile/tablet support claim. |
 
 | D38 | Minor | Performance headroom options (not applied): the ~110KB polyfill chunk ships on every route (drop only with an explicit browser-support decision); the shell NavIcon switch inflates the shared client chunk (data-driven map could shrink it). Both are measurable but cosmetic at current sizes; revisit if the shared chunk grows. |
+
+| D39 | Minor | No branded `not-found.tsx`: unknown routes show the stock Next 404 (verified leak-free in CP-119). Add a branded page with recovery links for polish; cosmetic only. |
+| D40 | Minor | No client error-reporting pipeline (Sentry DSN documented in `.env.example` but unread by any app — D5). Errors are classified and shown in-product today; if reporting is ever added, it must scrub tokens/OTPs/PII first. Observability beyond request-id logs does not exist yet. |
 
 ## Live-vs-gated summary
 
