@@ -387,6 +387,41 @@ gaps are the untested branches already registered as D-items (e.g. D13
 cascade, D15 claim key, trust-gate 403), which need DB-backed tests by
 nature and belong with their fixes.
 
+## CP-121 build and environment verification
+
+**Code/docs shipped:** `.env.example` added for employer-web, worker-web,
+worker-mobile and www (root + admin-web already existed). All are tracked
+(`!.env.example` negation) and contain placeholders only — verified no real
+secrets anywhere in the new files. Prettier has no `.env` parser, so the
+root format check ignores them (same as the two pre-existing examples).
+
+| Environment | Verification                                                                                                                                                                                                                                                      |
+| ----------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Development | Env inventory below; `loadEnv` boot validation for the server; all app builds green from a clean state.                                                                                                                                                           |
+| Test        | CI env (`DATABASE_URL`/`REDIS_URL` service vars) matches the server schema; CP-120 suites run under it.                                                                                                                                                           |
+| Production  | Same schema with production hardening present in code (JWT keys required when `NODE_ENV=production`, webhook secrets fall back to test literals if unset — see inventory note). Deployed values live outside the repo; nothing to verify locally beyond examples. |
+
+Complete key inventory (code-read vs documented):
+
+| Key                                                                                                                                                                                    | Read by                                         | In schema             | In an example             |
+| -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- | ----------------------------------------------- | --------------------- | ------------------------- |
+| NODE_ENV, PORT, DATABASE_URL, REDIS_URL, SOCKET_CORS_ORIGINS, JWT_PRIVATE_KEY, JWT_PUBLIC_KEY, CASHFREE_WEBHOOK_SECRET, RAZORPAY_WEBHOOK_SECRET, MSG91_AUTH_KEY, MSG91_OTP_TEMPLATE_ID | server                                          | yes (`config/env.ts`) | root (all 11)             |
+| STORAGE_SIGNING_SECRET                                                                                                                                                                 | storage-service (ad-hoc)                        | **no** (D4)           | no                        |
+| NEXT_PUBLIC_API_URL                                                                                                                                                                    | admin-web, employer-web (`lib/env.ts`/`api.ts`) | build-time            | admin ✓, employer ✓ (new) |
+| NEXT_PUBLIC_EMPLOYER_URL                                                                                                                                                               | www, worker-web                                 | build-time            | ✓ (new)                   |
+| NEXT_PUBLIC_ANDROID_APP_URL, NEXT_PUBLIC_IOS_APP_URL                                                                                                                                   | worker-web download dialog                      | build-time            | ✓ (new)                   |
+| EXPO_PUBLIC_API_URL                                                                                                                                                                    | worker-mobile (14 files)                        | build-time            | ✓ (new)                   |
+| EXPO_PUBLIC_DIGILOCKER_URL                                                                                                                                                             | worker-mobile KYC screen                        | build-time            | ✓ (new)                   |
+| CASHFREE_PG__, CASHFREE_PAYOUT__, RAZORPAY_KEY__, SETU__, R2__, SENTRY__, FCM_*                                                                                                        | **nothing**                                     | no (stripped)         | root only (D5 drift)      |
+
+Builds: root `pnpm build` (turbo) **18/18 tasks green in 15s** (16 cached).
+Truly clean admin-web rebuild (`.next` deleted): green in ~21s. All apps
+build: admin-web, employer-web, worker-web, www, worker-mobile (Expo
+export/bundle via turbo), server API, and all shared packages. No real
+secrets found in any tracked example; `.env`/` .env.*` are gitignored with
+the example negation (verified via `git check-ignore` + `git ls-files` —
+only `.env.example` files are tracked).
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -445,6 +480,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D40 | Minor | No client error-reporting pipeline (Sentry DSN documented in `.env.example` but unread by any app — D5). Errors are classified and shown in-product today; if reporting is ever added, it must scrub tokens/OTPs/PII first. Observability beyond request-id logs does not exist yet. |
 
 | D41 | Minor | No frontend component/E2E harness exists (no testing-library, jsdom, or Playwright in the lockfile). CP-120 added the first pure-logic unit suites (18 cases, local + CI after push); component rendering remains covered only by per-checkpoint browser verification. Add a DOM harness only when a component-level regression justifies it. |
+
+| D42 | Minor | Webhook secrets default to test literals in `app.ts` when env is unset (`whsec_test_*` fallbacks), mirroring the D4 storage-secret pattern: a production deploy that forgets the env vars silently verifies with public test secrets. Make webhook secrets required in the schema (production) like JWT keys already are. |
 
 ## Live-vs-gated summary
 
