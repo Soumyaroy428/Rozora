@@ -288,6 +288,37 @@ target), `form-controls.tsx` (alert role), `globals.css` (scroll behaviour),
 and the slate-400 → slate-500 sweep in 6 files. Typecheck, ESLint, build and
 Prettier all green; keyboard flow re-verified in browser after the fix.
 
+## CP-117 responsive and device testing
+
+Method: production build against the mock API, in-app browser at its native
+1000px viewport (below the `lg` tier, so the mobile shell path was exercised
+live), plus DOM probes (`matchMedia`, computed display, scroll widths,
+table-wrapper audit) because the harness cannot resize the viewport to
+390px. Screenshots recorded for dashboard, open drawer and audit page.
+No Android/iOS device or simulator is available on this machine (no `adb`,
+no emulator), so native behaviour is recorded as untested below.
+
+| Width / tier       | Result                                                                                                                                                                                    |
+| ------------------ | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| ~1000px (below lg) | Mobile shell active: sidebar hidden (`display:none`), hamburger visible, drawer opens at 288px (max 85vw) with focus trap; body has no horizontal overflow (`scrollWidth == clientWidth`) |
+| 768px (md)         | Verified by probe: `md` matches; dashboard metric cards and status grids use `md:grid-cols-2/3`. Not screenshot-verified (viewport fixed at 1000px)                                       |
+| 1024px+ (lg)       | `lg` tier state confirmed off at 1000px; sidebar/drawer swap is the only `lg` behaviour and switches on the same breakpoint from both sides                                               |
+| 390px (phone)      | NOT screenshot-verified (harness limit). By construction: drawer capped at 85vw, tables scroll inside wrappers, `px-6` page padding, user-menu name hidden below `sm`                     |
+
+Matrix tables: every wide table audited (audit 7, ledger 8, attendance 8,
+payments 7, permissions 2, workers 5) sits in an `overflow-x-auto` Card with
+an explicit `min-w` (30rem-58rem), so phones scroll the table region instead
+of breaking the page. Grids collapse single-column below their breakpoints
+(`md:`/`lg:` prefixes throughout). No code changes were needed or made —
+D37 records the residual dense-target observation from CP-116.
+
+Untested environments (honest record): true 360-430px phone renders and
+touch tapping; Android (worker-mobile, no adb/emulator); iOS (no simulator
+or Mac); real-device safe-area/keyboard behaviour; landscape phone/tablet.
+Web coverage above is viewport-emulation-free DOM evidence at one real
+width plus breakpoint probes, not device evidence, and should be repeated
+on hardware before any mobile-support claim.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -337,6 +368,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D34 | Minor | Frontend security headers are hosting-dependent: admin `next.config.ts` sets only `reactStrictMode` and `poweredByHeader: false` (no CSP, HSTS, frame or referrer policy). API side uses `@fastify/helmet` defaults. Decide headers at deploy review; not fixable by page code. |
 | D35 | Minor | Dependency audit: 0 critical, 28 high, 10 moderate (`pnpm audit`). Highs are mostly build-time transitive tooling (postcss/tar/glob/image-size); the runtime-relevant one is zod (memory exhaustion on oversized inputs). Remediation is a lockfile-upgrade owner decision; no frontend code change can fix transitive advisories. |
 | D36 | Minor | Non-production 500 responses echo the raw error message to clients (dev aid in the global handler). Safe only while NODE_ENV=production is guaranteed on deployed environments; keep the production branch pinned by test. |
+
+| D37 | Minor | Dense readiness-matrix links/buttons are desktop-sized touch targets (below 44px in places). Acceptable for the desktop-first internal console; revisit with real-device testing before any mobile/tablet support claim. |
 
 ## Live-vs-gated summary
 
