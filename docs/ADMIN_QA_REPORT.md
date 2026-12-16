@@ -319,6 +319,24 @@ Web coverage above is viewport-emulation-free DOM evidence at one real
 width plus breakpoint probes, not device evidence, and should be repeated
 on hardware before any mobile-support claim.
 
+## CP-118 performance review
+
+Method: production-build output analysis (file sizes, per-route manifests),
+HTTP header check, and in-browser resource/network measurement against the
+mock API. No optimisation was applied: the bundle is already lean for this
+architecture, and every candidate change would either be cosmetic or risk a
+behaviour change for less than it saves (recorded as D38 options below).
+
+| Area                 | Measurement / verdict                                                                                                                                                                                                                                                                                                                                          |
+| -------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Bundle size          | 19 static files, 770KB total uncompressed. Largest chunks: 224KB + 162KB + 110KB (framework/runtime/polyfill), CSS 24KB. Every route ships the same 4 root chunks (~526KB uncompressed, shared and immutable-cached) plus a small per-route delta — Turbopack chunk sharing works as intended.                                                                 |
+| Route loading        | 23/23 static pages prerendered; only dynamic detail routes render on demand. Live audit/workers navigations: 10 JS requests, navigation transfer ~7.5KB (cache-warm), DOMContentLoaded/load ~52ms locally. No route-level code splitting beyond framework defaults; the one existing `dynamic()` usage is sign-in.                                             |
+| Images/fonts         | PASS: zero image assets and zero `<img>`/`next/image` usage in admin-web (icons are inline SVG); no webfont loading at all (system stack in `globals.css`) — nothing to optimise.                                                                                                                                                                              |
+| List rendering       | Readiness matrices are static server-rendered markup (hundreds of rows max, no virtualisation needed); live pages poll two endpoints (CP-113). No jank observed in browser passes; 0 console errors throughout.                                                                                                                                                |
+| Caching              | PASS: `_next/static` served with `public, max-age=31536000, immutable` (verified live). HTML is server-rendered per request as designed for auth-gated pages.                                                                                                                                                                                                  |
+| Unnecessary requests | PASS: gated pages send zero domain requests (verified per checkpoint); dashboard fires health + ping only; `/live` polls those two at 15s and pauses hidden. No polling exists anywhere else except the employer QR countdown (not a request loop).                                                                                                            |
+| Before/after         | No code change in CP-118, so no delta to claim. Recorded future levers (D38): strip the ~110KB polyfill chunk if browser-support policy allows; move the shell `NavIcon` switch to a data-driven icon map to shrink the shared client chunk; add `experimental.optimizePackageImports` only if a heavy lib is ever adopted. Each needs its own measurement PR. |
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -370,6 +388,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D36 | Minor | Non-production 500 responses echo the raw error message to clients (dev aid in the global handler). Safe only while NODE_ENV=production is guaranteed on deployed environments; keep the production branch pinned by test. |
 
 | D37 | Minor | Dense readiness-matrix links/buttons are desktop-sized touch targets (below 44px in places). Acceptable for the desktop-first internal console; revisit with real-device testing before any mobile/tablet support claim. |
+
+| D38 | Minor | Performance headroom options (not applied): the ~110KB polyfill chunk ships on every route (drop only with an explicit browser-support decision); the shell NavIcon switch inflates the shared client chunk (data-driven map could shrink it). Both are measurable but cosmetic at current sizes; revisit if the shared chunk grows. |
 
 ## Live-vs-gated summary
 
