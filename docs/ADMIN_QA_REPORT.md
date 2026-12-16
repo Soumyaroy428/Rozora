@@ -355,6 +355,38 @@ the induced 404 resource error.
 | Server envelopes      | PASS: uniform `{success,data:null,error:{code,message},requestId}`; Zod failures name fields only (`VALIDATION_ERROR`, CI-tested); production 500s are generic.                                                                      |
 | Error boundaries      | FIXED: no `error.tsx`/`global-error.tsx`/`not-found.tsx` existed, so render faults fell to Next defaults. New boundary covers route errors; a branded `not-found` remains a cosmetic follow-up (default 404 verified leak-free).     |
 
+## CP-120 automated test coverage
+
+Starting point: 21 backend test files / 64 `it()` cases (server API + db +
+validators), **zero frontend tests**, no coverage tooling, no `test:unit`
+script on admin-web. CI runs `pnpm test:unit` (turbo) with Postgres + Redis
+services after migrate+seed — the backend suites are integration-heavy by
+design (real DB/Redis), which is why local runs here are limited to the
+DB-free subsets.
+
+Added in CP-120 (admin-web, first frontend suite):
+
+| File                           | Cases | Covers                                                                                                                                        |
+| ------------------------------ | ----- | --------------------------------------------------------------------------------------------------------------------------------------------- |
+| `src/lib/admin-errors.test.ts` | 6     | Error classification: session (401/missing/expired), permission denial wording, 404 unavailability honesty, rate-limit passthrough, fallbacks |
+| `src/lib/live.test.ts`         | 7     | Freshness policy: offline > stale > reconnecting > live precedence, exact 45s boundary, startedAt fallback, pinned 15s/45s/10s constants      |
+| `src/lib/navigation.test.ts`   | 5     | Nav matching, active states, detail breadcrumbs (incl. CP-107 dispute section), unknown-route fallback, avatar initials privacy               |
+
+All 18 pass locally (node environment, deterministic inputs, test
+credentials are obviously fake tokens). `test:unit` is wired into turbo via
+the package script (same `vitest run src` pattern as validators), so the CI
+Unit tests step — and only that step — will pick the suite up on push; CI
+execution itself is pending push and is not claimed here.
+
+Deliberately not added: component-render tests (no testing-library/jsdom in
+the lockfile; adding a DOM harness for server-rendered readiness markup
+would test React more than Rozora), and no percentage-chasing. Backend
+suites already cover the money, auth, RBAC, discovery, QR, storage and
+ledger journeys against real services in CI; the remaining critical-journey
+gaps are the untested branches already registered as D-items (e.g. D13
+cascade, D15 claim key, trust-gate 403), which need DB-backed tests by
+nature and belong with their fixes.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -411,6 +443,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 
 | D39 | Minor | No branded `not-found.tsx`: unknown routes show the stock Next 404 (verified leak-free in CP-119). Add a branded page with recovery links for polish; cosmetic only. |
 | D40 | Minor | No client error-reporting pipeline (Sentry DSN documented in `.env.example` but unread by any app — D5). Errors are classified and shown in-product today; if reporting is ever added, it must scrub tokens/OTPs/PII first. Observability beyond request-id logs does not exist yet. |
+
+| D41 | Minor | No frontend component/E2E harness exists (no testing-library, jsdom, or Playwright in the lockfile). CP-120 added the first pure-logic unit suites (18 cases, local + CI after push); component rendering remains covered only by per-checkpoint browser verification. Add a DOM harness only when a component-level regression justifies it. |
 
 ## Live-vs-gated summary
 
