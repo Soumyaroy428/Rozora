@@ -492,6 +492,78 @@ CP-82 to CP-122 are recorded `APPROVED` (early) or `APPROVAL_PENDING`
 domain functionality that the backend does not have. CI on pushed commits
 through CP-121 is green (CP-122 in progress at review time).
 
+## CP-124 release approval gate
+
+Gate presented 2026-12-16. **Recommendation: approve Git push of CP-122 +
+CP-123 only. Do NOT approve production deployment yet** (blockers below).
+No commit, push, or deploy was executed by this checkpoint; both approvals
+are requested separately at the end of this section.
+
+### Release checklist
+
+| Item                                  | State                                                                                              |
+| ------------------------------------- | -------------------------------------------------------------------------------------------------- |
+| Format / lint / typecheck (admin-web) | Green locally and in CI                                                                            |
+| Unit tests                            | Green: validators 4/4, admin-web 18/18 (local + CI on push), DB suites CI-green through CP-121     |
+| Builds                                | Root turbo 18/18; clean admin-web rebuild green (CP-121)                                           |
+| CI on `origin/main`                   | Green through CP-121 (`38cd08a`); CP-122 run queued at gate time                                   |
+| Local unpushed commits                | CP-122 `d0a6684`, CP-123 `a49773d` (2 docs commits, 1 ahead after CP-122 push)                     |
+| Working tree                          | Clean except untracked `.idea/` and `apps/www/src/app/page.tsx.backup` (excluded from all commits) |
+| Secrets scan                          | No real secrets tracked; only `.env.example` files (CP-121)                                        |
+| Migrations                            | Single init migration (`20261203164545_init`); no new migration in CP-122/123                      |
+| Acceptance verdict                    | CP-123: NOT production-ready (backend-blocked flows)                                               |
+
+### Known risks (release-relevant subset of D1-D42)
+
+- **D1/D2** — No audit-read or ADMIN domain read APIs: admin console cannot
+  operate domains live; releasing admin-web as an operations tool would
+  present gated shells to operators.
+- **D18/D24** — Attendance lifecycle and payout initiation have no HTTP
+  paths: the core work→pay loop cannot complete over the API today.
+- **D4/D42** — `STORAGE_SIGNING_SECRET` hardcoded fallback and webhook
+  secrets defaulting to test literals if env is forgotten: production
+  misconfiguration would be silent. Fix before any prod deploy.
+- **D7** — Payout reversal leaves ledger debits standing (money correctness).
+- **D22** — Employer wallet balances render blank (field mismatch).
+- **D35** — 28 high-severity dependency advisories (mostly build-time).
+- **D28/D33** — Broad credentialed CORS wildcards (any vercel.app/localhost).
+- **CP-117/120 residuals** — no device-tested mobile; component/E2E harness absent.
+
+### Migration and configuration requirements (for any future deploy)
+
+1. Provision Postgres 16 + PostGIS and Redis 7 (compose definitions are the
+   reference); run `prisma migrate deploy` then `seed` only for demo data —
+   never seed fixtures into production.
+2. Required prod env: `DATABASE_URL`, `REDIS_URL`, `JWT_PRIVATE_KEY`,
+   `JWT_PUBLIC_KEY` (already required in production), both webhook secrets
+   (make required — D42), `STORAGE_SIGNING_SECRET` (declare — D4),
+   `NODE_ENV=production` (D36), `MSG91_*` for real OTP delivery,
+   `NEXT_PUBLIC_API_URL` per deployment, `EXPO_PUBLIC_API_URL` for mobile.
+3. Back up the database before migrating (single init migration today, so
+   risk is low, but the habit is the control).
+
+### Rollback plan
+
+- **Git:** revert the release commits (`git revert <sha>`) or redeploy the
+  previous known-good SHA (`38cd08a` / CP-121). Docs-only CP-122/123 need no
+  data rollback.
+- **Migrations:** no new migration in this release slice — nothing to roll
+  back. Future migrations: `prisma migrate resolve` only with a tested
+  down-path; never hand-edit `ledger_entries` (append compensating
+  transactions instead, per AGENTS.md invariants).
+- **Config:** revert env changes and restart; boot-time config means no
+  half-applied runtime state.
+- **Data:** restore from pre-deploy backup if a migration ever misapplies.
+
+### Proposed deployment steps (only after separate deployment approval)
+
+1. Push CP-122 + CP-123 (if Git approved), wait for CI green on the new HEAD.
+2. Provision infra + env per the requirements above; run migrate deploy.
+3. Deploy API (`pnpm --filter @rozora/api build && start`), then web apps.
+4. Smoke: `/api/v1/health`, admin sign-in with a provisioned ADMIN,
+   employer/worker OTP flows, one full shift lifecycle against test data.
+5. Monitor `/live` freshness and CI; hold rollback trigger = any P0.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
