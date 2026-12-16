@@ -422,6 +422,23 @@ secrets found in any tracked example; `.env`/` .env.*` are gitignored with
 the example negation (verified via `git check-ignore` + `git ls-files` —
 only `.env.example` files are tracked).
 
+## CP-122 documentation and developer handover
+
+Shipped: root `README.md` (previously absent — the old `rozora-docs/README.md`
+described a stale `client/` layout, Socket.io/BullMQ architecture and
+`AGENTS.md`/`SETUP.md` links that don't resolve) and
+`docs/DEVELOPER_HANDOVER.md` (first-run checklist, command matrix, env
+summary, architecture pointers, traps, sign-off criteria). Every command in
+both documents was checked against `package.json` scripts this session.
+
+Cold-start walkthrough (this machine): `pnpm install` OK; root turbo build
+18/18 green; clean admin-web rebuild green; validators 4/4 and admin-web
+18/18 unit tests pass locally; typecheck/lint/format (admin-scoped) green.
+Steps that could NOT be executed locally and remain CI/manual: `docker
+compose up -d` (daemon down), `migrate:dev`/`seed` and DB-backed suites
+(no running Postgres/Redis). Docs now say exactly that instead of implying
+a one-command boot. No code changes.
+
 ## Defect and gap register
 
 Severity key: **Blocker** = checkpoint capability cannot function; **Major** = wrong behaviour or security-relevant gap; **Minor** = documentation/tooling drift.
@@ -482,6 +499,8 @@ Severity key: **Blocker** = checkpoint capability cannot function; **Major** = w
 | D41 | Minor | No frontend component/E2E harness exists (no testing-library, jsdom, or Playwright in the lockfile). CP-120 added the first pure-logic unit suites (18 cases, local + CI after push); component rendering remains covered only by per-checkpoint browser verification. Add a DOM harness only when a component-level regression justifies it. |
 
 | D42 | Minor | Webhook secrets default to test literals in `app.ts` when env is unset (`whsec_test_*` fallbacks), mirroring the D4 storage-secret pattern: a production deploy that forgets the env vars silently verifies with public test secrets. Make webhook secrets required in the schema (production) like JWT keys already are. |
+
+| D43 | Minor | `rozora-docs/README.md` describes a stale architecture (`client/` primary layout, Socket.io + BullMQ flagship, `SETUP.md`/`AGENTS.md` links that don't resolve from that folder) contradicting the shipped system (apps/* + server/api, HTTP polling, no socket transport). Root `README.md` (CP-122) is now canonical; the rozora-docs file should be refreshed or retired by its owners. |
 
 ## Live-vs-gated summary
 
