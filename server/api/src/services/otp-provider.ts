@@ -1,3 +1,4 @@
+import nodemailer, { type Transporter } from 'nodemailer';
 import { AppError } from '../lib/errors.js';
 
 export interface OtpProvider {
@@ -121,6 +122,110 @@ function escapeHtml(value: string): string {
     .replaceAll('"', '&quot;');
 }
 
+function buildEmailOtpContent(otp: string): { subject: string; html: string; text: string } {
+  return {
+    subject: 'Your Rozora sign-in code',
+    html: `<p>Your Rozora one-time sign-in code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${escapeHtml(otp)}</p><p>It expires in 5 minutes. Never share this code.</p>`,
+    text: `Your Rozora one-time sign-in code is: ${otp}\nIt expires in 5 minutes. Never share this code.`,
+  };
+}
+
+function extractEmailAddress(value: string): string {
+  const match = /<([^>]+)>/.exec(value);
+  return (match?.[1] ?? value).trim();
+}
+
+export interface SmtpOtpConfig {
+  host?: string;
+  port?: number;
+  user: string;
+  pass: string;
+  from?: string;
+  transporter?: Pick<Transporter, 'sendMail'>;
+}
+
+/**
+ * SMTP email OTP provider (defaults to Gmail `smtp.gmail.com:465` TLS).
+ * Allows sending from a Gmail address using a Google App Password.
+ */
+export class SmtpEmailOtpProvider implements EmailOtpProvider {
+  private readonly from: string;
+  private readonly transporter: Pick<Transporter, 'sendMail'>;
+
+  constructor(config: SmtpOtpConfig) {
+    const host = (config.host ? cleanCredential(config.host) : '') || 'smtp.gmail.com';
+    const port = config.port ?? 465;
+    const user = cleanCredential(config.user);
+    const rawPass = cleanCredential(config.pass);
+    // Google displays 16-char App Passwords in space-separated 4-char groups.
+    const pass =
+      host === 'smtp.gmail.com' && /^[a-z0-9]{4}(?:\s+[a-z0-9]{4}){3}$/i.test(rawPass)
+        ? rawPass.replace(/\s+/g, '')
+        : rawPass;
+
+    this.from = (config.from ? cleanCredential(config.from) : '') || user;
+    this.transporter =
+      config.transporter ??
+      nodemailer.createTransport({
+        host,
+        port,
+        secure: port === 465,
+        auth: { user, pass },
+        connectionTimeout: 10_000,
+        greetingTimeout: 10_000,
+        socketTimeout: 15_000,
+      });
+  }
+
+  async sendEmailOtp(email: string, otp: string): Promise<void> {
+    const content = buildEmailOtpContent(otp);
+    try {
+      await this.transporter.sendMail({
+        from: this.from,
+        to: email,
+        ...content,
+      });
+    } catch (err) {
+      const detail = err instanceof Error ? err.message.slice(0, 200) : 'SMTP error';
+      throw new AppError(502, 'OTP_DISPATCH_FAILED', `SMTP OTP dispatch failed: ${detail}`);
+    }
+  }
+}
+
+export function createEmailOtpProvider(env: {
+  SMTP_HOST?: string;
+  SMTP_PORT?: number;
+  SMTP_USER?: string;
+  SMTP_PASS?: string;
+  RESEND_API_KEY?: string;
+  SENDGRID_API_KEY?: string;
+  EMAIL_FROM?: string;
+}): EmailOtpProvider {
+  const smtpPass = env.SMTP_PASS ? cleanCredential(env.SMTP_PASS) : '';
+  const smtpUser = env.SMTP_USER
+    ? cleanCredential(env.SMTP_USER)
+    : env.EMAIL_FROM
+      ? extractEmailAddress(cleanCredential(env.EMAIL_FROM))
+      : '';
+
+  if (smtpPass && smtpUser) {
+    return new SmtpEmailOtpProvider({
+      host: env.SMTP_HOST,
+      port: env.SMTP_PORT,
+      user: smtpUser,
+      pass: smtpPass,
+      from: env.EMAIL_FROM,
+    });
+  }
+  if (env.RESEND_API_KEY && env.EMAIL_FROM) {
+    return new ResendEmailOtpProvider(env.RESEND_API_KEY, env.EMAIL_FROM);
+  }
+  if (env.SENDGRID_API_KEY && env.EMAIL_FROM) {
+    return new SendGridEmailOtpProvider(env.SENDGRID_API_KEY, env.EMAIL_FROM);
+  }
+  return new DevSandboxEmailOtpProvider();
+}
+
 /**
  * Resend email OTP provider (https://resend.com). Uses Node's built-in fetch;
  * the API key and sender identity come from env (RESEND_API_KEY / EMAIL_FROM).
@@ -135,6 +240,7 @@ export class ResendEmailOtpProvider implements EmailOtpProvider {
   }
 
   async sendEmailOtp(email: string, otp: string): Promise<void> {
+    const content = buildEmailOtpContent(otp);
     await dispatchProviderPost(
       'Resend',
       'https://api.resend.com/emails',
@@ -142,9 +248,7 @@ export class ResendEmailOtpProvider implements EmailOtpProvider {
       {
         from: this.from,
         to: [email],
-        subject: 'Your Rozora sign-in code',
-        html: `<p>Your Rozora one-time sign-in code is:</p><p style="font-size:28px;font-weight:700;letter-spacing:4px">${escapeHtml(otp)}</p><p>It expires in 5 minutes. Never share this code.</p>`,
-        text: `Your Rozora one-time sign-in code is: ${otp}\nIt expires in 5 minutes. Never share this code.`,
+        ...content,
       },
     );
   }
@@ -164,6 +268,7 @@ export class SendGridEmailOtpProvider implements EmailOtpProvider {
   }
 
   async sendEmailOtp(email: string, otp: string): Promise<void> {
+    const content = buildEmailOtpContent(otp);
     await dispatchProviderPost(
       'SendGrid',
       'https://api.sendgrid.com/v3/mail/send',
@@ -171,11 +276,11 @@ export class SendGridEmailOtpProvider implements EmailOtpProvider {
       {
         personalizations: [{ to: [{ email }] }],
         from: { email: this.from },
-        subject: 'Your Rozora sign-in code',
+        subject: content.subject,
         content: [
           {
             type: 'text/plain',
-            value: `Your Rozora one-time sign-in code is: ${otp}\nIt expires in 5 minutes. Never share this code.`,
+            value: content.text,
           },
         ],
       },

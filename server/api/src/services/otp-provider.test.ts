@@ -3,10 +3,13 @@ import { type Redis } from 'ioredis';
 import { afterEach, describe, expect, it, vi } from 'vitest';
 import { AppError } from '../lib/errors.js';
 import {
+  createEmailOtpProvider,
+  DevSandboxEmailOtpProvider,
   DevSandboxOtpProvider,
   Msg91OtpProvider,
   ResendEmailOtpProvider,
   SendGridEmailOtpProvider,
+  SmtpEmailOtpProvider,
 } from './otp-provider.js';
 import { OtpService } from './otp-service.js';
 
@@ -103,5 +106,59 @@ describe('OTP providers & failure cleanup', () => {
     ).rejects.toThrow(AppError);
 
     expect(del).toHaveBeenCalledWith('otp:challenge:employer@example.com');
+  });
+
+  it('sends OTP via SmtpEmailOtpProvider and normalizes Gmail App Password spaces', async () => {
+    const sendMail = vi.fn().mockResolvedValue({ messageId: 'msg_1' });
+    const provider = new SmtpEmailOtpProvider({
+      user: 'rozora2026@gmail.com',
+      pass: 'abcd efgh ijkl mnop',
+      from: 'Rozora <rozora2026@gmail.com>',
+      transporter: { sendMail },
+    });
+
+    await provider.sendEmailOtp('recipient@example.com', '654321');
+
+    expect(sendMail).toHaveBeenCalledOnce();
+    expect(sendMail.mock.calls[0]?.[0]).toMatchObject({
+      from: 'Rozora <rozora2026@gmail.com>',
+      to: 'recipient@example.com',
+      subject: 'Your Rozora sign-in code',
+    });
+    expect(String(sendMail.mock.calls[0]?.[0]?.text)).toContain('654321');
+  });
+
+  it('maps SMTP send failures to 502 OTP_DISPATCH_FAILED', async () => {
+    const sendMail = vi.fn().mockRejectedValue(new Error('Invalid login: 535-5.7.8'));
+    const provider = new SmtpEmailOtpProvider({
+      user: 'rozora2026@gmail.com',
+      pass: 'badpass',
+      transporter: { sendMail },
+    });
+
+    await expect(provider.sendEmailOtp('recipient@example.com', '654321')).rejects.toMatchObject({
+      statusCode: 502,
+      code: 'OTP_DISPATCH_FAILED',
+      message: 'SMTP OTP dispatch failed: Invalid login: 535-5.7.8',
+    });
+  });
+
+  it('prefers SMTP over Resend when SMTP_PASS and EMAIL_FROM are configured', () => {
+    expect(
+      createEmailOtpProvider({
+        SMTP_PASS: 'abcdefghijklmnop',
+        RESEND_API_KEY: 're_test_1234',
+        EMAIL_FROM: 'Rozora <rozora2026@gmail.com>',
+      }),
+    ).toBeInstanceOf(SmtpEmailOtpProvider);
+
+    expect(
+      createEmailOtpProvider({
+        RESEND_API_KEY: 're_test_1234',
+        EMAIL_FROM: 'onboarding@resend.dev',
+      }),
+    ).toBeInstanceOf(ResendEmailOtpProvider);
+
+    expect(createEmailOtpProvider({})).toBeInstanceOf(DevSandboxEmailOtpProvider);
   });
 });
