@@ -121,6 +121,9 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     }
 
     if (err instanceof AppError) {
+      if (err.statusCode >= 500) {
+        req.log.error({ err, requestId: req.id }, 'Upstream API error');
+      }
       return sendError(req, reply, err.statusCode, err.code, err.message);
     }
 

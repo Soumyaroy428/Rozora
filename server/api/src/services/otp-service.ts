@@ -93,15 +93,21 @@ export class OtpService {
       ...(options?.purpose ? { purpose: options.purpose } : {}),
     };
 
-    await this.redis.set(`otp:challenge:${key}`, JSON.stringify(challenge), 'EX', OTP_TTL_SECONDS);
+    const challengeKey = `otp:challenge:${key}`;
+    await this.redis.set(challengeKey, JSON.stringify(challenge), 'EX', OTP_TTL_SECONDS);
 
-    if (dest.channel === 'phone') {
-      await this.otpProvider.sendOtp(dest.phone, otp);
-    } else {
-      if (!this.emailOtpProvider) {
-        throw new AppError(503, 'EMAIL_OTP_UNAVAILABLE', 'Email OTP is not configured');
+    try {
+      if (dest.channel === 'phone') {
+        await this.otpProvider.sendOtp(dest.phone, otp);
+      } else {
+        if (!this.emailOtpProvider) {
+          throw new AppError(503, 'EMAIL_OTP_UNAVAILABLE', 'Email OTP is not configured');
+        }
+        await this.emailOtpProvider.sendEmailOtp(dest.email, otp);
       }
-      await this.emailOtpProvider.sendEmailOtp(dest.email, otp);
+    } catch (err) {
+      await this.redis.del(challengeKey).catch(() => undefined);
+      throw err;
     }
     return { otpSent: true, retryAfterSeconds: 30 };
   }
