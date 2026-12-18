@@ -1,19 +1,17 @@
 @import 'tailwindcss';
 
 :root {
-  --rw-bg: #ffe4f3;
-  --rw-surface: #fff5fa;
-  --rw-lavender: #f3c6ec;
-  --rw-peach: #ffd9c2;
-  --rw-ink: #1d1033;
-  --rw-ink-muted: #5b4a73;
+  --rw-bg: oklch(99.2% 0.004 282);
+  --rw-surface: oklch(97.4% 0.008 282);
+  --rw-lavender: oklch(93.8% 0.042 286);
+  --rw-peach: oklch(95.2% 0.042 70);
+  --rw-ink: oklch(23% 0.095 280);
+  --rw-ink-muted: oklch(40% 0.045 280);
   --rw-indigo: #28186c;
   --rw-indigo-hover: #1e1154;
   --rw-coral: #e04432;
-  --rw-orange: #ff7a1a;
-  --rw-orange-hover: #e86a0d;
   --rw-amber-ink: #b45309;
-  --rw-border: #eec2e4;
+  --rw-border: oklch(90% 0.015 282);
 }
 
 @theme {
@@ -26,8 +24,6 @@
   --color-rw-indigo: var(--rw-indigo);
   --color-rw-indigo-hover: var(--rw-indigo-hover);
   --color-rw-coral: var(--rw-coral);
-  --color-rw-orange: var(--rw-orange);
-  --color-rw-orange-hover: var(--rw-orange-hover);
   --color-rw-amber: var(--rw-amber-ink);
   --color-rw-border: var(--rw-border);
   --font-sans: var(--font-dm-sans), system-ui, -apple-system, sans-serif;
