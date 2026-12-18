@@ -283,10 +283,22 @@ export function createEmailOtpProvider(env: {
   SENDGRID_API_KEY?: string;
   EMAIL_FROM?: string;
 }): EmailOtpProvider {
+  const resendKey = env.RESEND_API_KEY ? cleanCredential(env.RESEND_API_KEY) : '';
+  if (resendKey) {
+    const from =
+      (env.EMAIL_FROM ? cleanCredential(env.EMAIL_FROM) : '') || 'Rozora <onboarding@resend.dev>';
+    return new ResendEmailOtpProvider(resendKey, from);
+  }
+
   const webhookUrl = env.EMAIL_WEBHOOK_URL ? cleanCredential(env.EMAIL_WEBHOOK_URL) : '';
   const webhookSecret = env.EMAIL_WEBHOOK_SECRET ? cleanCredential(env.EMAIL_WEBHOOK_SECRET) : '';
   if (webhookUrl && webhookSecret) {
     return new WebhookEmailOtpProvider(webhookUrl, webhookSecret);
+  }
+
+  const sendGridKey = env.SENDGRID_API_KEY ? cleanCredential(env.SENDGRID_API_KEY) : '';
+  if (sendGridKey && env.EMAIL_FROM) {
+    return new SendGridEmailOtpProvider(sendGridKey, env.EMAIL_FROM);
   }
 
   const smtpPass = env.SMTP_PASS ? cleanCredential(env.SMTP_PASS) : '';
@@ -304,12 +316,6 @@ export function createEmailOtpProvider(env: {
       pass: smtpPass,
       from: env.EMAIL_FROM,
     });
-  }
-  if (env.RESEND_API_KEY && env.EMAIL_FROM) {
-    return new ResendEmailOtpProvider(env.RESEND_API_KEY, env.EMAIL_FROM);
-  }
-  if (env.SENDGRID_API_KEY && env.EMAIL_FROM) {
-    return new SendGridEmailOtpProvider(env.SENDGRID_API_KEY, env.EMAIL_FROM);
   }
   return new DevSandboxEmailOtpProvider();
 }

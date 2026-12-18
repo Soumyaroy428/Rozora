@@ -144,26 +144,32 @@ describe('OTP providers & failure cleanup', () => {
     });
   });
 
-  it('prefers SMTP over Resend when SMTP_PASS and EMAIL_FROM are configured', () => {
+  it('prefers Resend over SMTP and webhook when RESEND_API_KEY is configured', () => {
     expect(
       createEmailOtpProvider({
         SMTP_PASS: 'abcdefghijklmnop',
         RESEND_API_KEY: 're_test_1234',
-        EMAIL_FROM: 'Rozora <rozora2026@gmail.com>',
+        EMAIL_FROM: 'Rozora <onboarding@resend.dev>',
       }),
-    ).toBeInstanceOf(SmtpEmailOtpProvider);
+    ).toBeInstanceOf(ResendEmailOtpProvider);
 
     expect(
       createEmailOtpProvider({
         RESEND_API_KEY: 're_test_1234',
-        EMAIL_FROM: 'onboarding@resend.dev',
       }),
     ).toBeInstanceOf(ResendEmailOtpProvider);
+
+    expect(
+      createEmailOtpProvider({
+        SMTP_PASS: 'abcdefghijklmnop',
+        EMAIL_FROM: 'Rozora <rozora2026@gmail.com>',
+      }),
+    ).toBeInstanceOf(SmtpEmailOtpProvider);
 
     expect(createEmailOtpProvider({})).toBeInstanceOf(DevSandboxEmailOtpProvider);
   });
 
-  it('sends OTP via WebhookEmailOtpProvider and prefers it over SMTP/Resend', async () => {
+  it('sends OTP via WebhookEmailOtpProvider when Resend is unset', async () => {
     const fetchSpy = vi
       .spyOn(globalThis, 'fetch')
       .mockResolvedValue(new Response(JSON.stringify({ ok: true }), { status: 200 }));
@@ -171,7 +177,6 @@ describe('OTP providers & failure cleanup', () => {
       EMAIL_WEBHOOK_URL: 'https://script.google.com/macros/s/test/exec',
       EMAIL_WEBHOOK_SECRET: 'secret_123',
       SMTP_PASS: 'abcdefghijklmnop',
-      RESEND_API_KEY: 're_test_1234',
       EMAIL_FROM: 'Rozora <rozora2026@gmail.com>',
     });
     expect(provider).toBeInstanceOf(WebhookEmailOtpProvider);
