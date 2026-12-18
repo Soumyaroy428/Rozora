@@ -105,6 +105,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
         /^http:\/\/localhost:\d+$/i.test(origin);
       cb(null, isAllowed);
     },
+    methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
     credentials: true,
   });
 

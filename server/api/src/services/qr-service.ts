@@ -7,6 +7,21 @@ import { assertStoreOwnership } from '../middleware/auth.js';
 const TOTP_STEP_SECONDS = 30;
 const REPLAY_TTL_SECONDS = 90;
 
+/**
+ * Normalize stored TOTP secrets for otplib v13. New stores save Base32;
+ * legacy stores created before Base32 generation saved 40-char hex strings.
+ */
+export function normalizeTotpSecret(secret: string): string | Uint8Array {
+  const trimmed = secret.trim();
+  if (/^[A-Z2-7]+=*$/i.test(trimmed)) {
+    return trimmed;
+  }
+  if (/^[0-9a-f]+$/i.test(trimmed) && trimmed.length % 2 === 0) {
+    return Uint8Array.from(Buffer.from(trimmed, 'hex'));
+  }
+  return trimmed;
+}
+
 export class QrService {
   constructor(
     private readonly prisma: PrismaClient,
@@ -25,7 +40,7 @@ export class QrService {
     });
 
     const totpCode = generateSync({
-      secret: store.totpSecret,
+      secret: normalizeTotpSecret(store.totpSecret),
       period: TOTP_STEP_SECONDS,
     });
 
@@ -55,7 +70,7 @@ export class QrService {
     }
 
     const result = verifySync({
-      secret: store.totpSecret,
+      secret: normalizeTotpSecret(store.totpSecret),
       token: input.qrToken,
       period: TOTP_STEP_SECONDS,
       epochTolerance: TOTP_STEP_SECONDS, // ±1 step (max 60s)

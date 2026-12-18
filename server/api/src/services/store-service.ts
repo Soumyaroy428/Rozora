@@ -1,5 +1,6 @@
-import { randomBytes, randomUUID } from 'node:crypto';
+import { randomUUID } from 'node:crypto';
 import { type PrismaClient } from '@rozora/db';
+import { generateSecret } from 'otplib';
 import { assertStoreOwnership } from '../middleware/auth.js';
 
 export interface StoreDto {
@@ -56,7 +57,7 @@ export class StoreService {
     },
   ): Promise<StoreDto> {
     const id = randomUUID();
-    const totpSecret = randomBytes(20).toString('hex');
+    const totpSecret = generateSecret();
 
     const rows = await this.prisma.$queryRaw<RawStoreRow[]>`
       INSERT INTO stores (
