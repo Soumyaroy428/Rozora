@@ -2,6 +2,9 @@
 
 import type { MobilePlatform } from './download-dialog';
 
+const EMPLOYER_URL =
+  process.env.NEXT_PUBLIC_EMPLOYER_URL ?? 'https://employer-web-alpha.vercel.app';
+
 interface HeaderProps {
   onOpenDownload: (platform: MobilePlatform) => void;
 }
@@ -37,30 +40,25 @@ export function Header({ onOpenDownload }: HeaderProps) {
           />
         </a>
 
-        {/* Right corner: Android & iOS Download Options */}
-        <div
-          className="flex shrink-0 items-center gap-1.5 rounded-full border border-rw-border bg-rw-surface p-1"
-          role="group"
-          aria-label="Download Worker Mobile App"
-        >
+        {/* Right corner: Get Started (download) + Login (employer portal) */}
+        <div className="flex shrink-0 items-center gap-2">
           <button
             type="button"
             onClick={() => onOpenDownload('android')}
-            aria-label="Download Rozora Worker for Android"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full bg-rw-indigo px-3.5 py-1.5 text-xs font-semibold text-white transition-colors hover:bg-rw-indigo-hover sm:px-4"
+            aria-label="Get started — download the Rozora Worker app"
+            className="inline-flex min-h-10 items-center gap-1.5 rounded-full bg-rw-orange px-4 py-2 text-sm font-bold text-white transition-colors hover:bg-rw-orange-hover focus:outline-none focus:ring-2 focus:ring-rw-orange focus:ring-offset-2 sm:px-5"
           >
-            <AndroidIcon />
-            <span>Android</span>
+            Get Started
           </button>
-          <button
-            type="button"
-            onClick={() => onOpenDownload('ios')}
-            aria-label="Download Rozora Worker for iOS"
-            className="inline-flex min-h-9 items-center gap-1.5 rounded-full px-3.5 py-1.5 text-xs font-semibold text-rw-indigo transition-colors hover:bg-rw-lavender sm:px-4"
+          <a
+            href={EMPLOYER_URL}
+            target="_blank"
+            rel="noopener noreferrer"
+            aria-label="Rozora login (opens the employer portal)"
+            className="inline-flex min-h-10 items-center rounded-full border border-rw-indigo px-4 py-2 text-sm font-bold text-rw-indigo transition-colors hover:bg-rw-lavender focus:outline-none focus:ring-2 focus:ring-rw-indigo focus:ring-offset-2 sm:px-5"
           >
-            <AppleIcon />
-            <span>iOS</span>
-          </button>
+            Login
+          </a>
         </div>
       </div>
     </header>
