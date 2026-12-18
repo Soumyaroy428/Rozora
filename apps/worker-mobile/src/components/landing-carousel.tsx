@@ -55,7 +55,9 @@ export function LandingCarousel({ slides }: { slides: readonly LandingSlide[] })
   if (slides.length === 0) return null;
 
   const active = slides[index] ?? slides[0]!;
-  const height = Math.round(Math.min(width - 32, 520) * 0.72);
+  // Full-bleed width; height follows the source aspect (1152x864 ~ 4:3) so
+  // `contain` never crops — the whole photo stays visible on any screen.
+  const height = Math.round(Math.min(width, 640) * 0.75);
 
   return (
     <View
@@ -88,7 +90,7 @@ export function LandingCarousel({ slides }: { slides: readonly LandingSlide[] })
             key={slide.caption}
             source={slide.source}
             accessibilityLabel={slide.accessibilityLabel}
-            resizeMode="cover"
+            resizeMode="contain"
             style={StyleSheet.absoluteFill}
           />
         ) : null,
@@ -140,9 +142,8 @@ export function LandingCarousel({ slides }: { slides: readonly LandingSlide[] })
 const styles = StyleSheet.create({
   frame: {
     width: '100%',
-    borderRadius: 24,
     overflow: 'hidden',
-    backgroundColor: ROZORA_COLORS.surfaceMuted,
+    backgroundColor: '#FFE4F3',
   },
   arrow: {
     position: 'absolute',

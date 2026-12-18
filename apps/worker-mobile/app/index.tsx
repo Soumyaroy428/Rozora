@@ -286,7 +286,7 @@ export default function WorkerLandingScreen() {
       <ScrollView
         contentContainerStyle={[
           mobileStyles.scrollContent,
-          { backgroundColor: DESIGN.bg, paddingBottom: 28 },
+          { backgroundColor: DESIGN.bg, paddingBottom: 28, paddingTop: 0 },
         ]}
         showsVerticalScrollIndicator={false}
       >
@@ -333,6 +333,11 @@ export default function WorkerLandingScreen() {
           </View>
         </View>
 
+        {/* Image carousel: directly below header, full-bleed edge to edge */}
+        <View style={styles.carouselBleed}>
+          <LandingCarousel slides={LANDING_SLIDES} />
+        </View>
+
         {/* Hero (design screen 1) */}
         <View style={styles.hero}>
           <View style={styles.liveBadge}>
@@ -360,8 +365,6 @@ export default function WorkerLandingScreen() {
           </Pressable>
           <Text style={styles.noExperience}>★ No prior experience required</Text>
         </View>
-
-        <LandingCarousel slides={LANDING_SLIDES} />
 
         {/* Stat chips */}
         <View style={styles.chipsRow} accessibilityLabel="Shift highlights">
@@ -431,7 +434,7 @@ export default function WorkerLandingScreen() {
               <Image
                 source={item.image}
                 accessibilityLabel={item.accessibilityLabel}
-                resizeMode="cover"
+                resizeMode="contain"
                 style={styles.typeImage}
               />
               <View style={styles.typeLabelRow}>
@@ -492,6 +495,10 @@ export default function WorkerLandingScreen() {
 
 const styles = StyleSheet.create({
   loadingWrap: { alignItems: 'center', justifyContent: 'center', gap: 14 },
+  carouselBleed: {
+    // Cancel the scrollContent side padding so the carousel spans edge to edge.
+    marginHorizontal: -20,
+  },
   headerRow: {
     flexDirection: 'row',
     alignItems: 'center',
@@ -626,7 +633,7 @@ const styles = StyleSheet.create({
     overflow: 'hidden',
     backgroundColor: '#FFFFFF',
   },
-  typeImage: { width: '100%', height: 150 },
+  typeImage: { width: '100%', height: 170, backgroundColor: DESIGN.bg },
   typeLabelRow: {
     flexDirection: 'row',
     alignItems: 'flex-start',
