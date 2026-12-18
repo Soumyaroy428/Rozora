@@ -192,7 +192,89 @@ export class SmtpEmailOtpProvider implements EmailOtpProvider {
   }
 }
 
+/**
+ * HTTPS email webhook provider (e.g. Google Apps Script Web App on port 443).
+ * Useful on hosts like Render Free where outbound SMTP ports (25/465/587) are blocked.
+ */
+export class WebhookEmailOtpProvider implements EmailOtpProvider {
+  private readonly url: string;
+  private readonly secret: string;
+
+  constructor(url: string, secret: string) {
+    this.url = cleanCredential(url);
+    this.secret = cleanCredential(secret);
+  }
+
+  async sendEmailOtp(email: string, otp: string): Promise<void> {
+    if (!/^https?:\/\//i.test(this.url)) {
+      throw new AppError(502, 'OTP_DISPATCH_FAILED', 'Email webhook URL must start with https://');
+    }
+
+    const content = buildEmailOtpContent(otp);
+    let res: Response;
+    try {
+      res = await fetch(this.url, {
+        method: 'POST',
+        headers: { 'Content-Type': 'application/json' },
+        body: JSON.stringify({
+          token: this.secret,
+          to: email,
+          fromName: 'Rozora',
+          ...content,
+        }),
+        signal: AbortSignal.timeout(15_000),
+      });
+    } catch (err) {
+      const reason = err instanceof Error ? err.message : 'Network error';
+      throw new AppError(502, 'OTP_DISPATCH_FAILED', `Email webhook request failed: ${reason}`);
+    }
+
+    if (!res.ok) {
+      const detail = await readProviderErrorDetail(res);
+      throw new AppError(
+        502,
+        'OTP_DISPATCH_FAILED',
+        `Email webhook failed (HTTP ${res.status})${detail ? `: ${detail}` : ''}`,
+      );
+    }
+
+    const raw = (await res.text().catch(() => '')).trim();
+    let parsed: { ok?: unknown; status?: unknown; error?: unknown; message?: unknown };
+    try {
+      parsed = JSON.parse(raw) as {
+        ok?: unknown;
+        status?: unknown;
+        error?: unknown;
+        message?: unknown;
+      };
+    } catch {
+      throw new AppError(
+        502,
+        'OTP_DISPATCH_FAILED',
+        'Email webhook returned non-JSON response (verify Web App /exec URL and "Anyone" access)',
+      );
+    }
+
+    const succeeded = parsed.ok === true || parsed.status === 'success';
+    if (!succeeded) {
+      const reason =
+        typeof parsed.error === 'string'
+          ? parsed.error
+          : typeof parsed.message === 'string'
+            ? parsed.message
+            : 'Webhook rejected request';
+      throw new AppError(
+        502,
+        'OTP_DISPATCH_FAILED',
+        `Email webhook failed: ${reason.slice(0, 200)}`,
+      );
+    }
+  }
+}
+
 export function createEmailOtpProvider(env: {
+  EMAIL_WEBHOOK_URL?: string;
+  EMAIL_WEBHOOK_SECRET?: string;
   SMTP_HOST?: string;
   SMTP_PORT?: number;
   SMTP_USER?: string;
@@ -201,6 +283,12 @@ export function createEmailOtpProvider(env: {
   SENDGRID_API_KEY?: string;
   EMAIL_FROM?: string;
 }): EmailOtpProvider {
+  const webhookUrl = env.EMAIL_WEBHOOK_URL ? cleanCredential(env.EMAIL_WEBHOOK_URL) : '';
+  const webhookSecret = env.EMAIL_WEBHOOK_SECRET ? cleanCredential(env.EMAIL_WEBHOOK_SECRET) : '';
+  if (webhookUrl && webhookSecret) {
+    return new WebhookEmailOtpProvider(webhookUrl, webhookSecret);
+  }
+
   const smtpPass = env.SMTP_PASS ? cleanCredential(env.SMTP_PASS) : '';
   const smtpUser = env.SMTP_USER
     ? cleanCredential(env.SMTP_USER)
