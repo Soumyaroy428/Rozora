@@ -23,6 +23,12 @@ const envSchema = z.object({
   SMTP_USER: z.string().optional(),
   SMTP_PASS: z.string().optional(),
   EMAIL_FROM: z.string().optional(),
+  DIGILOCKER_CLIENT_ID: z.string().optional(),
+  DIGILOCKER_CLIENT_SECRET: z.string().optional(),
+  DIGILOCKER_REDIRECT_URI: z.string().optional(),
+  DIGILOCKER_AUTHORIZE_URL: z.string().optional(),
+  DIGILOCKER_TOKEN_URL: z.string().optional(),
+  DIGILOCKER_API_BASE_URL: z.string().optional(),
 });
 
 export type ApiEnv = z.infer<typeof envSchema>;

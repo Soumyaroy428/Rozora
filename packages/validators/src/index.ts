@@ -61,6 +61,33 @@ export const aadhaarOkycVerifySchema = z.object({
   dobYear: z.number().int().min(1940).max(2020),
 });
 
+export const genderSchema = z.enum(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY']);
+
+export const personalDetailsSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name').max(120),
+  dobYear: z.number().int().min(1940).max(2020),
+  gender: genderSchema,
+  addressLine: z.string().trim().min(5, 'Enter your street address').max(300),
+  city: z.string().trim().min(2, 'Enter your city').max(80),
+  state: z.string().trim().min(2, 'Enter your state').max(80),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter a valid 6-digit pincode'),
+  source: z.enum(['DIGILOCKER', 'MANUAL']).default('MANUAL'),
+});
+
+export const digilockerStartSchema = z.object({
+  consentGiven: z.boolean().refine((v) => v === true, {
+    message: 'Consent is required before connecting DigiLocker',
+  }),
+});
+
+export const digilockerExchangeSchema = z.object({
+  code: z.string().trim().min(4).max(512),
+  state: z.string().trim().min(8).max(256),
+});
+
 export const panVerifySchema = z.object({
   pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
 });

@@ -23,6 +23,27 @@ export const indianPhoneSchema = z
 /** 6-digit numeric OTP code, mirroring `@rozora/validators` `otpVerifySchema`. */
 export const otpCodeSchema = z.string().regex(/^\d{6}$/, 'OTP must be a 6-digit numeric code');
 
+export const genderSchema = z.enum(['MALE', 'FEMALE', 'OTHER', 'PREFER_NOT_TO_SAY']);
+
+export const personalDetailsFormSchema = z.object({
+  fullName: z.string().trim().min(2, 'Enter your full name').max(120),
+  dobYear: z
+    .string()
+    .regex(/^\d{4}$/, 'Enter a 4-digit birth year')
+    .refine((value) => {
+      const year = Number.parseInt(value, 10);
+      return year >= 1940 && year <= 2020;
+    }, 'Birth year must be between 1940 and 2020'),
+  gender: genderSchema,
+  addressLine: z.string().trim().min(5, 'Enter your street address').max(300),
+  city: z.string().trim().min(2, 'Enter your city').max(80),
+  state: z.string().trim().min(2, 'Enter your state').max(80),
+  pincode: z
+    .string()
+    .trim()
+    .regex(/^\d{6}$/, 'Enter a valid 6-digit pincode'),
+});
+
 export const createShiftFormSchema = z.object({
   storeId: z.string().uuid(),
   title: z.string().min(3).max(120),

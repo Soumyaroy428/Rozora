@@ -3,6 +3,7 @@ import type { FastifyInstance } from 'fastify';
 import { z } from 'zod';
 import { sendSuccess } from '../lib/response.js';
 import { assertStoreOwnership, authenticate, requireRole } from '../middleware/auth.js';
+import { PERSONAL_DETAILS_SELECT } from '../services/kyc-service.js';
 import { type SessionService } from '../services/session-service.js';
 
 const storeIdParamsSchema = z.object({
@@ -23,14 +24,7 @@ export function registerProtectedRoutes(
   app.get('/api/v1/me', { preHandler: [requireAuth] }, async (req, reply) => {
     const user = await prisma.user.findUnique({
       where: { id: req.user!.sub },
-      select: {
-        id: true,
-        role: true,
-        phone: true,
-        email: true,
-        fullName: true,
-        kycStatus: true,
-      },
+      select: PERSONAL_DETAILS_SELECT,
     });
     return sendSuccess(req, reply, { user }, 200);
   });
@@ -40,14 +34,7 @@ export function registerProtectedRoutes(
     const user = await prisma.user.update({
       where: { id: req.user!.sub },
       data: { fullName: body.fullName },
-      select: {
-        id: true,
-        role: true,
-        phone: true,
-        email: true,
-        fullName: true,
-        kycStatus: true,
-      },
+      select: PERSONAL_DETAILS_SELECT,
     });
     return sendSuccess(req, reply, { user }, 200);
   });

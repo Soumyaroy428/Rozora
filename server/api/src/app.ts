@@ -26,6 +26,10 @@ import { PayinService } from './services/payin-service.js';
 import { PayoutService } from './services/payout-service.js';
 import { QrService } from './services/qr-service.js';
 import { type KycProviderAdapter, SandboxKycProvider } from './services/kyc-provider.js';
+import {
+  createDigiLockerProvider,
+  type DigiLockerProviderAdapter,
+} from './services/digilocker-provider.js';
 import { KycService } from './services/kyc-service.js';
 import {
   createEmailOtpProvider,
@@ -49,6 +53,7 @@ export interface BuildAppOptions {
   otpProvider?: OtpProvider;
   emailOtpProvider?: EmailOtpProvider;
   kycProvider?: KycProviderAdapter;
+  digilockerProvider?: DigiLockerProviderAdapter;
   sessionService?: SessionService;
   logger?: boolean;
 }
@@ -170,7 +175,14 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     undefined,
     options.emailOtpProvider ?? createEmailOtpProvider(env),
   );
-  const kycService = new KycService(prisma, options.kycProvider ?? new SandboxKycProvider());
+  const kycService = new KycService(
+    prisma,
+    options.kycProvider ?? new SandboxKycProvider(),
+    undefined,
+    options.digilockerProvider ?? createDigiLockerProvider(env),
+    redis,
+    env.DIGILOCKER_REDIRECT_URI,
+  );
   const escrowService = new EscrowService(prisma);
   const payinService = new PayinService(prisma);
   const payoutService = new PayoutService(prisma, redis);

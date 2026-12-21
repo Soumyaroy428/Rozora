@@ -1,6 +1,6 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import * as Linking from 'expo-linking';
-import { useRouter } from 'expo-router';
+import { useLocalSearchParams, useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import {
@@ -16,6 +16,7 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
+import { genderSchema, personalDetailsFormSchema } from '@rozora/validation';
 import {
   clearSessionTokens,
   getAccessToken,
@@ -62,7 +63,24 @@ interface MeUser {
   role: string;
   kycStatus: KycStatus;
   fullName: string | null;
+  dobYear?: number | null;
+  gender?: z.infer<typeof genderSchema> | null;
+  addressLine?: string | null;
+  city?: string | null;
+  state?: string | null;
+  pincode?: string | null;
+  personalDetailsSource?: 'DIGILOCKER' | 'MANUAL' | null;
+  personalDetailsCompletedAt?: string | null;
 }
+
+type PersonalDetailsFormValues = z.infer<typeof personalDetailsFormSchema>;
+
+const GENDER_OPTIONS: Array<{ value: z.infer<typeof genderSchema>; label: string }> = [
+  { value: 'MALE', label: 'Male' },
+  { value: 'FEMALE', label: 'Female' },
+  { value: 'OTHER', label: 'Other' },
+  { value: 'PREFER_NOT_TO_SAY', label: 'Prefer not to say' },
+];
 
 const STATUS_COPY: Record<KycStatus, { title: string; body: string; accent: string }> = {
   PENDING: {
@@ -122,10 +140,29 @@ interface UpiPennyDropResult {
 
 export default function WorkerKycScreen() {
   const router = useRouter();
+  const callbackParams = useLocalSearchParams<{
+    code?: string | string[];
+    state?: string | string[];
+    digilockerError?: string | string[];
+  }>();
   const insets = useSafeAreaInsets();
+  const [meUser, setMeUser] = useState<MeUser | null>(null);
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
+  const [digilockerAvailable, setDigilockerAvailable] = useState(false);
+  const [digilockerMode, setDigilockerMode] = useState<'meripehchaan' | 'sandbox' | 'unconfigured'>(
+    'unconfigured',
+  );
+  const [digilockerConsent, setDigilockerConsent] = useState(false);
+  const [digilockerBusy, setDigilockerBusy] = useState(false);
+  const [digilockerError, setDigilockerError] = useState<string | null>(null);
+  const [retrievedDocs, setRetrievedDocs] = useState<string[]>([]);
+  const [detailsSource, setDetailsSource] = useState<'DIGILOCKER' | 'MANUAL'>('MANUAL');
+  const [showPersonalForm, setShowPersonalForm] = useState(true);
+  const [personalBusy, setPersonalBusy] = useState(false);
+  const [personalError, setPersonalError] = useState<string | null>(null);
+  const [personalSuccess, setPersonalSuccess] = useState<string | null>(null);
   const [aadhaarBusy, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
   const [aadhaarError, setAadhaarError] = useState<string | null>(null);
@@ -136,6 +173,19 @@ export default function WorkerKycScreen() {
   const [upiError, setUpiError] = useState<string | null>(null);
   const [upiResult, setUpiResult] = useState<UpiPennyDropResult | null>(null);
 
+  const personalForm = useForm<PersonalDetailsFormValues>({
+    resolver: zodResolver(personalDetailsFormSchema),
+    defaultValues: {
+      fullName: '',
+      dobYear: '',
+      gender: 'MALE',
+      addressLine: '',
+      city: '',
+      state: '',
+      pincode: '',
+    },
+    mode: 'onBlur',
+  });
   const aadhaarForm = useForm<AadhaarFormValues>({
     resolver: zodResolver(aadhaarFormSchema),
     defaultValues: { referenceId: '', fullName: '', dobYear: '' },
@@ -179,10 +229,39 @@ export default function WorkerKycScreen() {
     setError(null);
     setLoading(true);
     try {
-      const res = await withAuthRetry(() => http.request<{ user: MeUser }>('/api/v1/me'));
-      setKycStatus(res.user.kycStatus);
-      if (res.user.fullName) {
-        aadhaarForm.setValue('fullName', res.user.fullName);
+      const [meRes, dlRes] = await Promise.all([
+        withAuthRetry(() => http.request<{ user: MeUser }>('/api/v1/me')),
+        withAuthRetry(() =>
+          http.request<{ available: boolean; mode: 'meripehchaan' | 'sandbox' | 'unconfigured' }>(
+            '/api/v1/kyc/digilocker/status',
+          ),
+        ).catch(() => ({ available: false, mode: 'unconfigured' as const })),
+      ]);
+      const user = meRes.user;
+      setMeUser(user);
+      setKycStatus(user.kycStatus);
+      setDigilockerAvailable(dlRes.available);
+      setDigilockerMode(dlRes.mode);
+      if (user.personalDetailsCompletedAt) {
+        setShowPersonalForm(false);
+      }
+      if (user.personalDetailsSource === 'DIGILOCKER' || user.personalDetailsSource === 'MANUAL') {
+        setDetailsSource(user.personalDetailsSource);
+      }
+      personalForm.reset({
+        fullName: user.fullName && user.fullName !== 'Rozora User' ? user.fullName : '',
+        dobYear: user.dobYear ? String(user.dobYear) : '',
+        gender: user.gender ?? 'MALE',
+        addressLine: user.addressLine ?? '',
+        city: user.city ?? '',
+        state: user.state ?? '',
+        pincode: user.pincode ?? '',
+      });
+      if (user.fullName && user.fullName !== 'Rozora User') {
+        aadhaarForm.setValue('fullName', user.fullName);
+      }
+      if (user.dobYear) {
+        aadhaarForm.setValue('dobYear', String(user.dobYear));
       }
     } catch (err) {
       if (err instanceof ApiClientError && err.status === 401) {
@@ -193,7 +272,7 @@ export default function WorkerKycScreen() {
     } finally {
       setLoading(false);
     }
-  }, [aadhaarForm, handleSessionExpired, withAuthRetry]);
+  }, [aadhaarForm, handleSessionExpired, personalForm, withAuthRetry]);
 
   useEffect(() => {
     void loadStatus();
@@ -299,14 +378,165 @@ export default function WorkerKycScreen() {
     }
   }
 
-  const digilockerUrl = process.env.EXPO_PUBLIC_DIGILOCKER_URL?.trim() ?? '';
+  const completeDigiLockerExchange = useCallback(
+    async (code: string, state: string) => {
+      setDigilockerError(null);
+      setDigilockerBusy(true);
+      try {
+        const res = await withAuthRetry(() =>
+          http.request<{
+            source: 'DIGILOCKER';
+            draft: {
+              fullName?: string;
+              dobYear?: number;
+              gender?: z.infer<typeof genderSchema>;
+              addressLine?: string;
+              city?: string;
+              state?: string;
+              pincode?: string;
+              supportedDocuments: string[];
+            };
+          }>('/api/v1/kyc/digilocker/exchange', {
+            method: 'POST',
+            body: JSON.stringify({ code, state }),
+          }),
+        );
+        setDetailsSource('DIGILOCKER');
+        setRetrievedDocs(res.draft.supportedDocuments ?? []);
+        setShowPersonalForm(true);
+        personalForm.reset({
+          fullName: res.draft.fullName ?? personalForm.getValues('fullName'),
+          dobYear: res.draft.dobYear
+            ? String(res.draft.dobYear)
+            : personalForm.getValues('dobYear'),
+          gender: res.draft.gender ?? personalForm.getValues('gender'),
+          addressLine: res.draft.addressLine ?? personalForm.getValues('addressLine'),
+          city: res.draft.city ?? personalForm.getValues('city'),
+          state: res.draft.state ?? personalForm.getValues('state'),
+          pincode: res.draft.pincode ?? personalForm.getValues('pincode'),
+        });
+        if (res.draft.fullName) aadhaarForm.setValue('fullName', res.draft.fullName);
+        if (res.draft.dobYear) aadhaarForm.setValue('dobYear', String(res.draft.dobYear));
+        setPersonalSuccess(
+          'DigiLocker details retrieved. Please review and correct any field below before saving.',
+        );
+      } catch (err) {
+        if (
+          err instanceof ApiClientError &&
+          err.status === 401 &&
+          err.code !== 'DIGILOCKER_STATE_INVALID'
+        ) {
+          await handleSessionExpired();
+          return;
+        }
+        setDigilockerError(
+          err instanceof Error ? err.message : 'Failed to retrieve DigiLocker details.',
+        );
+      } finally {
+        setDigilockerBusy(false);
+      }
+    },
+    [aadhaarForm, handleSessionExpired, personalForm, withAuthRetry],
+  );
 
-  async function handleOpenDigiLocker() {
-    if (!digilockerUrl) return;
+  useEffect(() => {
+    const code = Array.isArray(callbackParams.code) ? callbackParams.code[0] : callbackParams.code;
+    const state = Array.isArray(callbackParams.state)
+      ? callbackParams.state[0]
+      : callbackParams.state;
+    const cbError = Array.isArray(callbackParams.digilockerError)
+      ? callbackParams.digilockerError[0]
+      : callbackParams.digilockerError;
+    if (cbError) {
+      setDigilockerError(cbError);
+      return;
+    }
+    if (code && state) {
+      void completeDigiLockerExchange(code, state);
+    }
+  }, [
+    callbackParams.code,
+    callbackParams.digilockerError,
+    callbackParams.state,
+    completeDigiLockerExchange,
+  ]);
+
+  async function handleStartDigiLocker() {
+    if (digilockerBusy) return;
+    if (!digilockerConsent) {
+      setDigilockerError('Please confirm consent before connecting DigiLocker.');
+      return;
+    }
+    setDigilockerError(null);
+    setPersonalSuccess(null);
+    setDigilockerBusy(true);
     try {
-      await Linking.openURL(digilockerUrl);
-    } catch {
-      setError('Could not open DigiLocker. Check your connection and try again.');
+      const started = await withAuthRetry(() =>
+        http.request<{
+          authorizeUrl: string;
+          state: string;
+          mode: 'meripehchaan' | 'sandbox' | 'unconfigured';
+        }>('/api/v1/kyc/digilocker/start', {
+          method: 'POST',
+          body: JSON.stringify({ consentGiven: true }),
+        }),
+      );
+      if (started.mode === 'sandbox') {
+        await completeDigiLockerExchange('sandbox_ok', started.state);
+        return;
+      }
+      await Linking.openURL(started.authorizeUrl);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      setDigilockerError(
+        err instanceof Error ? err.message : 'Could not start DigiLocker connection.',
+      );
+    } finally {
+      setDigilockerBusy(false);
+    }
+  }
+
+  async function handleSavePersonalDetails(values: PersonalDetailsFormValues) {
+    if (personalBusy) return;
+    setPersonalError(null);
+    setPersonalSuccess(null);
+    setPersonalBusy(true);
+    try {
+      const res = await withAuthRetry(() =>
+        http.request<{ user: MeUser }>('/api/v1/kyc/personal-details', {
+          method: 'POST',
+          body: JSON.stringify({
+            fullName: values.fullName.trim(),
+            dobYear: Number.parseInt(values.dobYear, 10),
+            gender: values.gender,
+            addressLine: values.addressLine.trim(),
+            city: values.city.trim(),
+            state: values.state.trim(),
+            pincode: values.pincode.trim(),
+            source: detailsSource,
+          }),
+        }),
+      );
+      setMeUser(res.user);
+      setShowPersonalForm(false);
+      setPersonalSuccess(
+        `Personal details saved (${res.user.personalDetailsSource ?? detailsSource}). Proceed with identity verification below.`,
+      );
+      if (res.user.fullName) aadhaarForm.setValue('fullName', res.user.fullName);
+      if (res.user.dobYear) aadhaarForm.setValue('dobYear', String(res.user.dobYear));
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      setPersonalError(
+        err instanceof Error ? err.message : 'Could not save personal details. Please retry.',
+      );
+    } finally {
+      setPersonalBusy(false);
     }
   }
 
@@ -394,34 +624,372 @@ export default function WorkerKycScreen() {
                 </Text>
               </View>
 
-              <View style={[mobileStyles.card, { gap: 10 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>DigiLocker</Text>
+              <View style={[mobileStyles.card, { gap: 12 }]}>
+                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Personal details & DigiLocker</Text>
                 <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-                  DigiLocker document fetch is not yet available in Rozora. When it is enabled, you
-                  will be able to authorise DigiLocker to share your Aadhaar and PAN directly with
-                  the verification provider.
+                  Choose DigiLocker to fetch your supported personal details with consent, or enter
+                  them manually. You can review and edit all fields before saving.
                 </Text>
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Rozora never asks for your DigiLocker password and never treats opening DigiLocker
-                  as a verification result — only the provider-confirmed outcome counts. For now,
-                  verify with the Aadhaar OKYC and PAN steps below.
-                </Text>
-                {digilockerUrl ? (
-                  <Pressable
-                    onPress={handleOpenDigiLocker}
-                    accessibilityRole="button"
-                    accessibilityLabel="Open DigiLocker in your browser"
-                    style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
-                  >
-                    <Text style={mobileStyles.buttonTextDark}>Open DigiLocker</Text>
-                  </Pressable>
+
+                {meUser?.personalDetailsCompletedAt && !showPersonalForm ? (
+                  <View style={{ gap: 6 }}>
+                    <Text style={mobileStyles.successText}>
+                      Personal details saved ({meUser.personalDetailsSource ?? detailsSource})
+                    </Text>
+                    <Text style={MOBILE_TYPOGRAPHY.body}>
+                      {meUser.fullName} · Born {meUser.dobYear} · {meUser.gender}
+                    </Text>
+                    <Text style={MOBILE_TYPOGRAPHY.muted}>
+                      {meUser.addressLine}, {meUser.city}, {meUser.state} - {meUser.pincode}
+                    </Text>
+                    <Pressable
+                      onPress={() => setShowPersonalForm(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Edit personal details"
+                      style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                    >
+                      <Text style={mobileStyles.buttonTextDark}>Edit Personal Details</Text>
+                    </Pressable>
+                  </View>
                 ) : (
-                  <Text
-                    style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}
-                    accessibilityLabel="DigiLocker integration not yet available"
-                  >
-                    Not yet available
-                  </Text>
+                  <View style={{ gap: 12 }}>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      <Pressable
+                        onPress={() => {
+                          setDetailsSource('DIGILOCKER');
+                          setDigilockerError(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Continue with DigiLocker"
+                        style={[
+                          mobileStyles.buttonBase,
+                          detailsSource === 'DIGILOCKER'
+                            ? mobileStyles.primaryButton
+                            : mobileStyles.secondaryButton,
+                          { flex: 1 },
+                        ]}
+                      >
+                        <Text
+                          style={
+                            detailsSource === 'DIGILOCKER'
+                              ? mobileStyles.buttonTextLight
+                              : mobileStyles.buttonTextDark
+                          }
+                        >
+                          Continue with DigiLocker
+                        </Text>
+                      </Pressable>
+                      <Pressable
+                        onPress={() => {
+                          setDetailsSource('MANUAL');
+                          setDigilockerError(null);
+                        }}
+                        accessibilityRole="button"
+                        accessibilityLabel="Enter manually"
+                        style={[
+                          mobileStyles.buttonBase,
+                          detailsSource === 'MANUAL'
+                            ? mobileStyles.primaryButton
+                            : mobileStyles.secondaryButton,
+                          { flex: 1 },
+                        ]}
+                      >
+                        <Text
+                          style={
+                            detailsSource === 'MANUAL'
+                              ? mobileStyles.buttonTextLight
+                              : mobileStyles.buttonTextDark
+                          }
+                        >
+                          Enter manually
+                        </Text>
+                      </Pressable>
+                    </View>
+
+                    {detailsSource === 'DIGILOCKER' && (
+                      <View style={{ gap: 8 }}>
+                        {!digilockerAvailable && (
+                          <Text style={MOBILE_TYPOGRAPHY.muted}>
+                            Live DigiLocker credentials are not configured on the server yet. Switch
+                            to Enter manually or try again once DIGILOCKER_CLIENT_ID is active.
+                          </Text>
+                        )}
+                        {digilockerAvailable && (
+                          <>
+                            <Pressable
+                              onPress={() => setDigilockerConsent((prev) => !prev)}
+                              accessibilityRole="checkbox"
+                              accessibilityState={{ checked: digilockerConsent }}
+                              accessibilityLabel="Consent to DigiLocker document and detail retrieval"
+                              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                            >
+                              <View
+                                style={{
+                                  width: 20,
+                                  height: 20,
+                                  borderRadius: 4,
+                                  borderWidth: 2,
+                                  borderColor: ROZORA_COLORS.primary,
+                                  backgroundColor: digilockerConsent
+                                    ? ROZORA_COLORS.primary
+                                    : 'transparent',
+                                  alignItems: 'center',
+                                  justifyContent: 'center',
+                                }}
+                              >
+                                {digilockerConsent && (
+                                  <Text
+                                    style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}
+                                  >
+                                    ✓
+                                  </Text>
+                                )}
+                              </View>
+                              <Text style={[MOBILE_TYPOGRAPHY.body, { flex: 1 }]}>
+                                I consent to retrieve my personal details and supported documents
+                                via{' '}
+                                {digilockerMode === 'sandbox'
+                                  ? 'DigiLocker (Sandbox)'
+                                  : 'DigiLocker'}
+                                .
+                              </Text>
+                            </Pressable>
+                            <Pressable
+                              onPress={() => void handleStartDigiLocker()}
+                              disabled={digilockerBusy || !digilockerConsent}
+                              accessibilityRole="button"
+                              accessibilityLabel="Fetch details from DigiLocker"
+                              accessibilityState={{
+                                disabled: digilockerBusy || !digilockerConsent,
+                              }}
+                              style={[
+                                mobileStyles.buttonBase,
+                                mobileStyles.secondaryButton,
+                                (digilockerBusy || !digilockerConsent) && { opacity: 0.55 },
+                              ]}
+                            >
+                              <Text style={mobileStyles.buttonTextDark}>
+                                {digilockerBusy
+                                  ? 'Connecting DigiLocker...'
+                                  : 'Authorize & Fetch from DigiLocker'}
+                              </Text>
+                            </Pressable>
+                          </>
+                        )}
+                        {digilockerError && (
+                          <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                            {digilockerError}
+                          </Text>
+                        )}
+                        {retrievedDocs.length > 0 && (
+                          <Text style={MOBILE_TYPOGRAPHY.muted}>
+                            Retrieved documents: {retrievedDocs.join(', ')}
+                          </Text>
+                        )}
+                      </View>
+                    )}
+
+                    {personalError && (
+                      <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                        {personalError}
+                      </Text>
+                    )}
+                    {personalSuccess && (
+                      <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
+                        {personalSuccess}
+                      </Text>
+                    )}
+
+                    <Text style={MOBILE_TYPOGRAPHY.muted}>
+                      Review and correct any details below before submitting ({detailsSource}):
+                    </Text>
+
+                    <Controller
+                      control={personalForm.control}
+                      name="fullName"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="Full name (as on ID)"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          maxLength={120}
+                          editable={!personalBusy}
+                          accessibilityLabel="Personal full name"
+                          style={mobileStyles.input}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.fullName?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.fullName.message}
+                      </Text>
+                    )}
+
+                    <Controller
+                      control={personalForm.control}
+                      name="dobYear"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="Birth year (e.g. 2002)"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          keyboardType="number-pad"
+                          maxLength={4}
+                          editable={!personalBusy}
+                          accessibilityLabel="Personal birth year"
+                          style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.dobYear?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.dobYear.message}
+                      </Text>
+                    )}
+
+                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                      {GENDER_OPTIONS.map((opt) => {
+                        const selected = personalForm.watch('gender') === opt.value;
+                        return (
+                          <Pressable
+                            key={opt.value}
+                            onPress={() => personalForm.setValue('gender', opt.value)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            style={[
+                              mobileStyles.buttonBase,
+                              selected ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
+                              { paddingHorizontal: 12, paddingVertical: 8, minHeight: 38 },
+                            ]}
+                          >
+                            <Text
+                              style={
+                                selected
+                                  ? mobileStyles.buttonTextLight
+                                  : mobileStyles.buttonTextDark
+                              }
+                            >
+                              {opt.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    <Controller
+                      control={personalForm.control}
+                      name="addressLine"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="Street address"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          maxLength={300}
+                          editable={!personalBusy}
+                          accessibilityLabel="Street address"
+                          style={mobileStyles.input}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.addressLine?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.addressLine.message}
+                      </Text>
+                    )}
+
+                    <Controller
+                      control={personalForm.control}
+                      name="city"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="City"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          maxLength={80}
+                          editable={!personalBusy}
+                          accessibilityLabel="City"
+                          style={mobileStyles.input}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.city?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.city.message}
+                      </Text>
+                    )}
+
+                    <Controller
+                      control={personalForm.control}
+                      name="state"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="State"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          maxLength={80}
+                          editable={!personalBusy}
+                          accessibilityLabel="State"
+                          style={mobileStyles.input}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.state?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.state.message}
+                      </Text>
+                    )}
+
+                    <Controller
+                      control={personalForm.control}
+                      name="pincode"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="6-digit Pincode"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          keyboardType="number-pad"
+                          maxLength={6}
+                          editable={!personalBusy}
+                          accessibilityLabel="Pincode"
+                          style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                        />
+                      )}
+                    />
+                    {personalForm.formState.errors.pincode?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {personalForm.formState.errors.pincode.message}
+                      </Text>
+                    )}
+
+                    <Pressable
+                      onPress={personalForm.handleSubmit(handleSavePersonalDetails)}
+                      disabled={personalBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save personal details"
+                      accessibilityState={{ disabled: personalBusy }}
+                      style={[
+                        mobileStyles.buttonBase,
+                        mobileStyles.primaryButton,
+                        personalBusy && { opacity: 0.55 },
+                      ]}
+                    >
+                      <Text style={mobileStyles.buttonTextLight}>
+                        {personalBusy ? 'Saving...' : 'Review & Save Personal Details'}
+                      </Text>
+                    </Pressable>
+                  </View>
                 )}
               </View>
 

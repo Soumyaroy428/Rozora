@@ -25,7 +25,13 @@ describe('POST /api/v1/kyc/* (Sandbox)', () => {
   async function createTestWorker(phone: string) {
     const user = await ctx.prisma.user.upsert({
       where: { phone },
-      update: { kycStatus: 'PENDING', aadhaarRefHash: null, panVerified: false, upiVpa: null },
+      update: {
+        kycStatus: 'PENDING',
+        aadhaarRefHash: null,
+        digilockerIdHash: null,
+        panVerified: false,
+        upiVpa: null,
+      },
       create: { phone, role: 'WORKER', fullName: 'Test Worker', kycStatus: 'PENDING' },
     });
     const token = await ctx.sessionService.signAccessToken({
@@ -131,5 +137,54 @@ describe('POST /api/v1/kyc/* (Sandbox)', () => {
 
     const refreshed = await ctx.prisma.user.findUnique({ where: { id: user.id } });
     expect(refreshed?.kycStatus).toBe('REJECTED');
+  });
+
+  it('supports DigiLocker consent start -> exchange -> review edit -> personal-details save and manual submit', async () => {
+    const { token } = await createTestWorker('+919777777706');
+
+    const statusRes = await ctx.app.inject({
+      method: 'GET',
+      url: '/api/v1/kyc/digilocker/status',
+      headers: { authorization: `Bearer ${token}` },
+    });
+    expect(statusRes.statusCode).toBe(200);
+    expect(statusRes.json().data.available).toBe(true);
+
+    const startRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/kyc/digilocker/start',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { consentGiven: true },
+    });
+    expect(startRes.statusCode).toBe(200);
+    const { state } = startRes.json().data as { state: string };
+
+    const exchangeRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/kyc/digilocker/exchange',
+      headers: { authorization: `Bearer ${token}` },
+      payload: { code: 'sandbox_ok', state },
+    });
+    expect(exchangeRes.statusCode).toBe(200);
+    expect(exchangeRes.json().data.draft.fullName).toBe('Aarav Sen');
+
+    const saveRes = await ctx.app.inject({
+      method: 'POST',
+      url: '/api/v1/kyc/personal-details',
+      headers: { authorization: `Bearer ${token}` },
+      payload: {
+        fullName: 'Aarav Sen',
+        dobYear: 2002,
+        gender: 'MALE',
+        addressLine: '22B Park Street, Sector V',
+        city: 'Kolkata',
+        state: 'West Bengal',
+        pincode: '700091',
+        source: 'DIGILOCKER',
+      },
+    });
+    expect(saveRes.statusCode).toBe(200);
+    expect(saveRes.json().data.user.personalDetailsSource).toBe('DIGILOCKER');
+    expect(saveRes.json().data.user.pincode).toBe('700091');
   });
 });
