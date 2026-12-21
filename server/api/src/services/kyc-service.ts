@@ -26,6 +26,15 @@ export const PERSONAL_DETAILS_SELECT = {
   pincode: true,
   personalDetailsSource: true,
   personalDetailsCompletedAt: true,
+  workerType: true,
+  highestQualification: true,
+  collegeName: true,
+  courseName: true,
+  department: true,
+  academicYear: true,
+  studentIdNumber: true,
+  studentIdStatus: true,
+  educationCompletedAt: true,
   kycStatus: true,
   panVerified: true,
 } as const;
@@ -287,6 +296,44 @@ export class KycService {
         pincode: input.pincode,
         personalDetailsSource: input.source,
         personalDetailsCompletedAt: new Date(),
+      },
+      select: PERSONAL_DETAILS_SELECT,
+    });
+  }
+
+  async saveEducationDetails(
+    userId: string,
+    input: {
+      workerType: 'STUDENT' | 'GENERAL';
+      highestQualification: string;
+      collegeName?: string;
+      courseName?: string;
+      department?: string;
+      academicYear?: number;
+      studentIdNumber?: string;
+    },
+  ) {
+    const isStudent = input.workerType === 'STUDENT';
+    const trimmedStudentId = isStudent ? input.studentIdNumber?.trim() || null : null;
+    // Never let clients self-mark Student ID as VERIFIED; server sets PENDING when provided.
+    const studentIdStatus = isStudent
+      ? trimmedStudentId
+        ? 'PENDING'
+        : 'NOT_SUBMITTED'
+      : 'NOT_REQUIRED';
+
+    return this.prisma.user.update({
+      where: { id: userId },
+      data: {
+        workerType: input.workerType,
+        highestQualification: input.highestQualification,
+        collegeName: isStudent ? input.collegeName?.trim() || null : null,
+        courseName: isStudent ? input.courseName?.trim() || null : null,
+        department: isStudent ? input.department?.trim() || null : null,
+        academicYear: isStudent ? (input.academicYear ?? null) : null,
+        studentIdNumber: trimmedStudentId,
+        studentIdStatus,
+        educationCompletedAt: new Date(),
       },
       select: PERSONAL_DETAILS_SELECT,
     });

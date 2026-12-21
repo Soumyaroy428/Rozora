@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import * as SecureStore from 'expo-secure-store';
 import { HttpClient } from '@rozora/api-client';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../lib/env';
 const http = new HttpClient(API_BASE);
 
 interface Payout {

@@ -25,7 +25,7 @@ import {
   ROZORA_COLORS,
 } from '../src/theme';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../src/lib/env';
 const http = new HttpClient(API_BASE);
 
 const OTP_TTL_SECONDS = 300;

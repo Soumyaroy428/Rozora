@@ -28,7 +28,7 @@ import categoryPetCare from '../assets/landing/category-pet-care.jpg';
 import categoryHomework from '../assets/landing/category-homework.jpg';
 import categoryEvents from '../assets/landing/category-events.jpg';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../src/lib/env';
 const http = new HttpClient(API_BASE);
 
 /** Screenshot palette (worker landing design). */

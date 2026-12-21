@@ -16,7 +16,12 @@ import {
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { z } from 'zod';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
-import { genderSchema, personalDetailsFormSchema } from '@rozora/validation';
+import {
+  educationDetailsFormSchema,
+  genderSchema,
+  personalDetailsFormSchema,
+  workerTypeSchema,
+} from '@rozora/validation';
 import {
   clearSessionTokens,
   getAccessToken,
@@ -26,7 +31,7 @@ import {
 import { notifySessionInvalidated } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../../src/lib/env';
 const http = new HttpClient(API_BASE);
 
 /**
@@ -71,9 +76,19 @@ interface MeUser {
   pincode?: string | null;
   personalDetailsSource?: 'DIGILOCKER' | 'MANUAL' | null;
   personalDetailsCompletedAt?: string | null;
+  workerType?: z.infer<typeof workerTypeSchema> | null;
+  highestQualification?: string | null;
+  collegeName?: string | null;
+  courseName?: string | null;
+  department?: string | null;
+  academicYear?: number | null;
+  studentIdNumber?: string | null;
+  studentIdStatus?: string | null;
+  educationCompletedAt?: string | null;
 }
 
 type PersonalDetailsFormValues = z.infer<typeof personalDetailsFormSchema>;
+type EducationDetailsFormValues = z.infer<typeof educationDetailsFormSchema>;
 
 const GENDER_OPTIONS: Array<{ value: z.infer<typeof genderSchema>; label: string }> = [
   { value: 'MALE', label: 'Male' },
@@ -163,6 +178,10 @@ export default function WorkerKycScreen() {
   const [personalBusy, setPersonalBusy] = useState(false);
   const [personalError, setPersonalError] = useState<string | null>(null);
   const [personalSuccess, setPersonalSuccess] = useState<string | null>(null);
+  const [showEducationForm, setShowEducationForm] = useState(true);
+  const [educationBusy, setEducationBusy] = useState(false);
+  const [educationError, setEducationError] = useState<string | null>(null);
+  const [educationSuccess, setEducationSuccess] = useState<string | null>(null);
   const [aadhaarBusy, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
   const [aadhaarError, setAadhaarError] = useState<string | null>(null);
@@ -183,6 +202,19 @@ export default function WorkerKycScreen() {
       city: '',
       state: '',
       pincode: '',
+    },
+    mode: 'onBlur',
+  });
+  const educationForm = useForm<EducationDetailsFormValues>({
+    resolver: zodResolver(educationDetailsFormSchema),
+    defaultValues: {
+      workerType: 'STUDENT',
+      highestQualification: '',
+      collegeName: '',
+      courseName: '',
+      department: '',
+      academicYear: '',
+      studentIdNumber: '',
     },
     mode: 'onBlur',
   });
@@ -245,6 +277,9 @@ export default function WorkerKycScreen() {
       if (user.personalDetailsCompletedAt) {
         setShowPersonalForm(false);
       }
+      if (user.educationCompletedAt) {
+        setShowEducationForm(false);
+      }
       if (user.personalDetailsSource === 'DIGILOCKER' || user.personalDetailsSource === 'MANUAL') {
         setDetailsSource(user.personalDetailsSource);
       }
@@ -256,6 +291,15 @@ export default function WorkerKycScreen() {
         city: user.city ?? '',
         state: user.state ?? '',
         pincode: user.pincode ?? '',
+      });
+      educationForm.reset({
+        workerType: user.workerType ?? 'STUDENT',
+        highestQualification: user.highestQualification ?? '',
+        collegeName: user.collegeName ?? '',
+        courseName: user.courseName ?? '',
+        department: user.department ?? '',
+        academicYear: user.academicYear ? String(user.academicYear) : '',
+        studentIdNumber: user.studentIdNumber ?? '',
       });
       if (user.fullName && user.fullName !== 'Rozora User') {
         aadhaarForm.setValue('fullName', user.fullName);
@@ -272,7 +316,7 @@ export default function WorkerKycScreen() {
     } finally {
       setLoading(false);
     }
-  }, [aadhaarForm, handleSessionExpired, personalForm, withAuthRetry]);
+  }, [aadhaarForm, educationForm, handleSessionExpired, personalForm, withAuthRetry]);
 
   useEffect(() => {
     void loadStatus();
@@ -537,6 +581,55 @@ export default function WorkerKycScreen() {
       );
     } finally {
       setPersonalBusy(false);
+    }
+  }
+
+  async function handleSaveEducationDetails(values: EducationDetailsFormValues) {
+    if (educationBusy) return;
+    setEducationError(null);
+    setEducationSuccess(null);
+    setEducationBusy(true);
+    try {
+      const isStudent = values.workerType === 'STUDENT';
+      const parsedYear =
+        isStudent && values.academicYear ? Number.parseInt(values.academicYear, 10) : undefined;
+      const res = await withAuthRetry(() =>
+        http.request<{ user: MeUser }>('/api/v1/kyc/education-details', {
+          method: 'POST',
+          body: JSON.stringify({
+            workerType: values.workerType,
+            highestQualification: values.highestQualification.trim(),
+            ...(isStudent
+              ? {
+                  collegeName: values.collegeName?.trim(),
+                  courseName: values.courseName?.trim(),
+                  department: values.department?.trim(),
+                  academicYear: parsedYear,
+                  ...(values.studentIdNumber?.trim()
+                    ? { studentIdNumber: values.studentIdNumber.trim() }
+                    : {}),
+                }
+              : {}),
+          }),
+        }),
+      );
+      setMeUser(res.user);
+      setShowEducationForm(false);
+      setEducationSuccess(
+        res.user.workerType === 'STUDENT'
+          ? `Education details saved. Student ID status: ${res.user.studentIdStatus ?? 'NOT_SUBMITTED'}.`
+          : 'Education details saved (General Worker).',
+      );
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 401) {
+        await handleSessionExpired();
+        return;
+      }
+      setEducationError(
+        err instanceof Error ? err.message : 'Could not save education details. Please retry.',
+      );
+    } finally {
+      setEducationBusy(false);
     }
   }
 
@@ -987,6 +1080,247 @@ export default function WorkerKycScreen() {
                     >
                       <Text style={mobileStyles.buttonTextLight}>
                         {personalBusy ? 'Saving...' : 'Review & Save Personal Details'}
+                      </Text>
+                    </Pressable>
+                  </View>
+                )}
+              </View>
+
+              <View style={[mobileStyles.card, { gap: 12 }]}>
+                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Education details</Text>
+                <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                  Select whether you are a Student or General Worker and share your qualification
+                  details.
+                </Text>
+
+                {meUser?.educationCompletedAt && !showEducationForm ? (
+                  <View style={{ gap: 6 }}>
+                    <Text style={mobileStyles.successText}>
+                      Education saved (
+                      {meUser.workerType === 'STUDENT' ? 'Student' : 'General Worker'})
+                    </Text>
+                    <Text style={MOBILE_TYPOGRAPHY.body}>
+                      Qualification: {meUser.highestQualification}
+                    </Text>
+                    {meUser.workerType === 'STUDENT' && (
+                      <>
+                        <Text style={MOBILE_TYPOGRAPHY.muted}>
+                          {meUser.collegeName} · {meUser.courseName} ({meUser.department}), Year{' '}
+                          {meUser.academicYear}
+                        </Text>
+                        <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                          Student ID status: {meUser.studentIdStatus ?? 'NOT_SUBMITTED'}
+                        </Text>
+                      </>
+                    )}
+                    <Pressable
+                      onPress={() => setShowEducationForm(true)}
+                      accessibilityRole="button"
+                      accessibilityLabel="Edit education details"
+                      style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                    >
+                      <Text style={mobileStyles.buttonTextDark}>Edit Education Details</Text>
+                    </Pressable>
+                  </View>
+                ) : (
+                  <View style={{ gap: 12 }}>
+                    <View style={{ flexDirection: 'row', gap: 10 }}>
+                      {(
+                        [
+                          { value: 'STUDENT', label: 'Student' },
+                          { value: 'GENERAL', label: 'General Worker' },
+                        ] as const
+                      ).map((opt) => {
+                        const selected = educationForm.watch('workerType') === opt.value;
+                        return (
+                          <Pressable
+                            key={opt.value}
+                            onPress={() => educationForm.setValue('workerType', opt.value)}
+                            accessibilityRole="button"
+                            accessibilityState={{ selected }}
+                            style={[
+                              mobileStyles.buttonBase,
+                              selected ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
+                              { flex: 1 },
+                            ]}
+                          >
+                            <Text
+                              style={
+                                selected
+                                  ? mobileStyles.buttonTextLight
+                                  : mobileStyles.buttonTextDark
+                              }
+                            >
+                              {opt.label}
+                            </Text>
+                          </Pressable>
+                        );
+                      })}
+                    </View>
+
+                    {educationError && (
+                      <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                        {educationError}
+                      </Text>
+                    )}
+                    {educationSuccess && (
+                      <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
+                        {educationSuccess}
+                      </Text>
+                    )}
+
+                    <Controller
+                      control={educationForm.control}
+                      name="highestQualification"
+                      render={({ field: { onChange, onBlur, value } }) => (
+                        <TextInput
+                          value={value}
+                          onChangeText={onChange}
+                          onBlur={onBlur}
+                          placeholder="Qualification (e.g. B.Tech, B.Com, 12th Pass)"
+                          placeholderTextColor={ROZORA_COLORS.textMuted}
+                          maxLength={120}
+                          editable={!educationBusy}
+                          accessibilityLabel="Highest qualification"
+                          style={mobileStyles.input}
+                        />
+                      )}
+                    />
+                    {educationForm.formState.errors.highestQualification?.message && (
+                      <Text style={mobileStyles.errorText}>
+                        {educationForm.formState.errors.highestQualification.message}
+                      </Text>
+                    )}
+
+                    {educationForm.watch('workerType') === 'STUDENT' && (
+                      <>
+                        <Controller
+                          control={educationForm.control}
+                          name="collegeName"
+                          render={({ field: { onChange, onBlur, value } }) => (
+                            <TextInput
+                              value={value ?? ''}
+                              onChangeText={onChange}
+                              onBlur={onBlur}
+                              placeholder="College / Institution name"
+                              placeholderTextColor={ROZORA_COLORS.textMuted}
+                              maxLength={160}
+                              editable={!educationBusy}
+                              accessibilityLabel="College name"
+                              style={mobileStyles.input}
+                            />
+                          )}
+                        />
+                        {educationForm.formState.errors.collegeName?.message && (
+                          <Text style={mobileStyles.errorText}>
+                            {educationForm.formState.errors.collegeName.message}
+                          </Text>
+                        )}
+
+                        <Controller
+                          control={educationForm.control}
+                          name="courseName"
+                          render={({ field: { onChange, onBlur, value } }) => (
+                            <TextInput
+                              value={value ?? ''}
+                              onChangeText={onChange}
+                              onBlur={onBlur}
+                              placeholder="Course (e.g. B.Tech, BBA, B.Sc)"
+                              placeholderTextColor={ROZORA_COLORS.textMuted}
+                              maxLength={120}
+                              editable={!educationBusy}
+                              accessibilityLabel="Course name"
+                              style={mobileStyles.input}
+                            />
+                          )}
+                        />
+                        {educationForm.formState.errors.courseName?.message && (
+                          <Text style={mobileStyles.errorText}>
+                            {educationForm.formState.errors.courseName.message}
+                          </Text>
+                        )}
+
+                        <Controller
+                          control={educationForm.control}
+                          name="department"
+                          render={({ field: { onChange, onBlur, value } }) => (
+                            <TextInput
+                              value={value ?? ''}
+                              onChangeText={onChange}
+                              onBlur={onBlur}
+                              placeholder="Department (e.g. CSE, Finance)"
+                              placeholderTextColor={ROZORA_COLORS.textMuted}
+                              maxLength={120}
+                              editable={!educationBusy}
+                              accessibilityLabel="Department"
+                              style={mobileStyles.input}
+                            />
+                          )}
+                        />
+                        {educationForm.formState.errors.department?.message && (
+                          <Text style={mobileStyles.errorText}>
+                            {educationForm.formState.errors.department.message}
+                          </Text>
+                        )}
+
+                        <Controller
+                          control={educationForm.control}
+                          name="academicYear"
+                          render={({ field: { onChange, onBlur, value } }) => (
+                            <TextInput
+                              value={value ?? ''}
+                              onChangeText={onChange}
+                              onBlur={onBlur}
+                              placeholder="Current academic year (1 to 6)"
+                              placeholderTextColor={ROZORA_COLORS.textMuted}
+                              keyboardType="number-pad"
+                              maxLength={1}
+                              editable={!educationBusy}
+                              accessibilityLabel="Academic year"
+                              style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                            />
+                          )}
+                        />
+                        {educationForm.formState.errors.academicYear?.message && (
+                          <Text style={mobileStyles.errorText}>
+                            {educationForm.formState.errors.academicYear.message}
+                          </Text>
+                        )}
+
+                        <Controller
+                          control={educationForm.control}
+                          name="studentIdNumber"
+                          render={({ field: { onChange, onBlur, value } }) => (
+                            <TextInput
+                              value={value ?? ''}
+                              onChangeText={onChange}
+                              onBlur={onBlur}
+                              placeholder="Student ID number (optional for verification)"
+                              placeholderTextColor={ROZORA_COLORS.textMuted}
+                              maxLength={60}
+                              editable={!educationBusy}
+                              accessibilityLabel="Student ID number"
+                              style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                            />
+                          )}
+                        />
+                      </>
+                    )}
+
+                    <Pressable
+                      onPress={educationForm.handleSubmit(handleSaveEducationDetails)}
+                      disabled={educationBusy}
+                      accessibilityRole="button"
+                      accessibilityLabel="Save education details"
+                      accessibilityState={{ disabled: educationBusy }}
+                      style={[
+                        mobileStyles.buttonBase,
+                        mobileStyles.primaryButton,
+                        educationBusy && { opacity: 0.55 },
+                      ]}
+                    >
+                      <Text style={mobileStyles.buttonTextLight}>
+                        {educationBusy ? 'Saving...' : 'Save Education Details'}
                       </Text>
                     </Pressable>
                   </View>

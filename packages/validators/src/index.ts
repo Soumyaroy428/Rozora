@@ -88,6 +88,51 @@ export const digilockerExchangeSchema = z.object({
   state: z.string().trim().min(8).max(256),
 });
 
+export const workerTypeSchema = z.enum(['STUDENT', 'GENERAL']);
+
+export const educationDetailsSchema = z
+  .object({
+    workerType: workerTypeSchema,
+    highestQualification: z.string().trim().min(2, 'Enter your education qualification').max(120),
+    collegeName: z.string().trim().max(160).optional(),
+    courseName: z.string().trim().max(120).optional(),
+    department: z.string().trim().max(120).optional(),
+    academicYear: z.number().int().min(1).max(6).optional(),
+    studentIdNumber: z.string().trim().max(60).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.workerType === 'STUDENT') {
+      if (!data.collegeName || data.collegeName.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['collegeName'],
+          message: 'Enter your college or institution name',
+        });
+      }
+      if (!data.courseName || data.courseName.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['courseName'],
+          message: 'Enter your course name',
+        });
+      }
+      if (!data.department || data.department.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['department'],
+          message: 'Enter your department',
+        });
+      }
+      if (data.academicYear === undefined) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['academicYear'],
+          message: 'Select your current academic year (1–6)',
+        });
+      }
+    }
+  });
+
 export const panVerifySchema = z.object({
   pan: z.string().regex(/^[A-Z]{5}[0-9]{4}[A-Z]$/, 'Invalid PAN format'),
 });

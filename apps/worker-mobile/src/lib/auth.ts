@@ -19,7 +19,7 @@ import { ApiClientError, HttpClient } from '@rozora/api-client';
 export const ACCESS_TOKEN_KEY = 'rozora_access_token';
 export const REFRESH_TOKEN_KEY = 'rozora_refresh_token';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from './env';
 
 export interface SessionTokens {
   accessToken: string;

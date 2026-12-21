@@ -44,6 +44,52 @@ export const personalDetailsFormSchema = z.object({
     .regex(/^\d{6}$/, 'Enter a valid 6-digit pincode'),
 });
 
+export const workerTypeSchema = z.enum(['STUDENT', 'GENERAL']);
+
+export const educationDetailsFormSchema = z
+  .object({
+    workerType: workerTypeSchema,
+    highestQualification: z.string().trim().min(2, 'Enter your education qualification').max(120),
+    collegeName: z.string().trim().max(160).optional(),
+    courseName: z.string().trim().max(120).optional(),
+    department: z.string().trim().max(120).optional(),
+    academicYear: z.string().trim().optional(),
+    studentIdNumber: z.string().trim().max(60).optional(),
+  })
+  .superRefine((data, ctx) => {
+    if (data.workerType === 'STUDENT') {
+      if (!data.collegeName || data.collegeName.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['collegeName'],
+          message: 'Enter your college or institution name',
+        });
+      }
+      if (!data.courseName || data.courseName.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['courseName'],
+          message: 'Enter your course name',
+        });
+      }
+      if (!data.department || data.department.length < 2) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['department'],
+          message: 'Enter your department',
+        });
+      }
+      const year = data.academicYear ? Number.parseInt(data.academicYear, 10) : NaN;
+      if (!Number.isInteger(year) || year < 1 || year > 6) {
+        ctx.addIssue({
+          code: z.ZodIssueCode.custom,
+          path: ['academicYear'],
+          message: 'Enter current academic year (1 to 6)',
+        });
+      }
+    }
+  });
+
 export const createShiftFormSchema = z.object({
   storeId: z.string().uuid(),
   title: z.string().min(3).max(120),

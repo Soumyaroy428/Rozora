@@ -2,6 +2,7 @@ import {
   aadhaarOkycVerifySchema,
   digilockerExchangeSchema,
   digilockerStartSchema,
+  educationDetailsSchema,
   panVerifySchema,
   personalDetailsSchema,
   upiPennyDropSchema,
@@ -88,6 +89,16 @@ export function registerKycRoutes(
     async (req, reply) => {
       const body = personalDetailsSchema.parse(req.body);
       const user = await kycService.savePersonalDetails(req.user!.sub, body);
+      return sendSuccess(req, reply, { user }, 200);
+    },
+  );
+
+  app.post(
+    '/api/v1/kyc/education-details',
+    { preHandler: [requireAuth, requireRole('WORKER', 'EMPLOYER')] },
+    async (req, reply) => {
+      const body = educationDetailsSchema.parse(req.body);
+      const user = await kycService.saveEducationDetails(req.user!.sub, body);
       return sendSuccess(req, reply, { user }, 200);
     },
   );

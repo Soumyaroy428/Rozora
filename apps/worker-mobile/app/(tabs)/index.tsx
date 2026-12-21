@@ -21,7 +21,7 @@ import { getOnboardingCompleted } from '../../src/lib/onboarding';
 import { subscribeToSessionInvalidation } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../../src/lib/env';
 const http = new HttpClient(API_BASE);
 
 interface MeUser {

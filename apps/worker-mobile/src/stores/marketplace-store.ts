@@ -2,7 +2,7 @@ import { create } from 'zustand';
 import { HttpClient } from '@rozora/api-client';
 import { claimShift as claimShiftRequest, describeClaimError } from '../lib/booking';
 
-const API_BASE = process.env.EXPO_PUBLIC_API_URL ?? 'http://localhost:4000';
+import { API_BASE } from '../lib/env';
 const http = new HttpClient(API_BASE);
 
 interface NearbyShift {
