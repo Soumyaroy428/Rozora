@@ -3,6 +3,7 @@
     "name": "Rozora Worker",
     "slug": "rozora-worker",
     "version": "0.1.0",
+    "icon": "./assets/icon.png",
     "orientation": "portrait",
     "userInterfaceStyle": "light",
     "scheme": "rozora-worker",
@@ -15,6 +16,10 @@
       "package": "com.rozora.worker",
       "versionCode": 1,
       "edgeToEdgeEnabled": true,
+      "adaptiveIcon": {
+        "foregroundImage": "./assets/adaptive-icon.png",
+        "backgroundColor": "#FFFFFF"
+      },
       "permissions": ["ACCESS_COARSE_LOCATION", "ACCESS_FINE_LOCATION"]
     },
     "plugins": [
