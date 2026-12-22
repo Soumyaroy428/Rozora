@@ -1,6 +1,6 @@
-import { Stack } from 'expo-router';
+import { Stack, type ErrorBoundaryProps } from 'expo-router';
 import { useEffect, useState } from 'react';
-import { Text, View } from 'react-native';
+import { Pressable, ScrollView, Text, View } from 'react-native';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 import { ROZORA_COLORS } from '@rozora/constants';
 import {
@@ -8,6 +8,44 @@ import {
   subscribeToConnectivity,
   type ConnectivityState,
 } from '../src/lib/connectivity';
+
+export function ErrorBoundary({ error, retry }: ErrorBoundaryProps) {
+  return (
+    <SafeAreaProvider>
+      <ScrollView
+        contentContainerStyle={{
+          flexGrow: 1,
+          justifyContent: 'center',
+          padding: 24,
+          gap: 12,
+          backgroundColor: ROZORA_COLORS.background,
+        }}
+      >
+        <Text style={{ fontSize: 22, fontWeight: '800', color: ROZORA_COLORS.text }}>
+          Something went wrong
+        </Text>
+        <Text style={{ fontSize: 14, color: ROZORA_COLORS.textMuted, lineHeight: 20 }}>
+          {error.name}: {error.message}
+        </Text>
+        <Pressable
+          onPress={() => void retry()}
+          accessibilityRole="button"
+          accessibilityLabel="Retry loading screen"
+          style={{
+            backgroundColor: ROZORA_COLORS.primary,
+            paddingVertical: 14,
+            paddingHorizontal: 18,
+            borderRadius: 10,
+            alignItems: 'center',
+            marginTop: 8,
+          }}
+        >
+          <Text style={{ color: '#FFFFFF', fontWeight: '700', fontSize: 15 }}>Try Again</Text>
+        </Pressable>
+      </ScrollView>
+    </SafeAreaProvider>
+  );
+}
 
 function OfflineBanner() {
   const [connectivity, setConnectivity] = useState<ConnectivityState>({ kind: 'unknown' });

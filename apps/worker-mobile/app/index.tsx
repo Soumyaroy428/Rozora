@@ -1,4 +1,4 @@
-import { useRouter } from 'expo-router';
+import { useRootNavigationState, useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -206,33 +206,40 @@ const SHIFT_TYPES: readonly ShiftType[] = [
 
 export default function WorkerLandingScreen() {
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
+  const navReady = Boolean(rootNavigationState?.key);
   const insets = useSafeAreaInsets();
   const [checkingSession, setCheckingSession] = useState(true);
   const [navigating, setNavigating] = useState(false);
 
   useEffect(() => {
+    if (!navReady) return;
     let active = true;
     void (async () => {
-      const stored = await getStoredSessionTokens();
-      if (!active) return;
-      if (!stored) {
-        setCheckingSession(false);
-        return;
+      try {
+        const stored = await getStoredSessionTokens();
+        if (!active) return;
+        if (!stored) {
+          setCheckingSession(false);
+          return;
+        }
+        const restored = await restoreSession(http);
+        if (!active) return;
+        if (restored.user || restored.networkError) {
+          await setWelcomeSeen(true);
+          await setOnboardingCompleted(true);
+          router.replace('/(tabs)');
+          return;
+        }
+      } catch {
+        // Fall through to landing screen instead of crashing on startup.
       }
-      const restored = await restoreSession(http);
-      if (!active) return;
-      if (restored.user || restored.networkError) {
-        await setWelcomeSeen(true);
-        await setOnboardingCompleted(true);
-        router.replace('/(tabs)');
-        return;
-      }
-      setCheckingSession(false);
+      if (active) setCheckingSession(false);
     })();
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [navReady, router]);
 
   async function goToAuth(mode: 'login' | 'register') {
     if (navigating) return;

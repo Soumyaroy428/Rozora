@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { Link, useRootNavigationState, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,6 +65,8 @@ function maskPhone(phone: string): string {
  */
 export default function WorkerHomeScreen() {
   const router = useRouter();
+  const rootNavigationState = useRootNavigationState();
+  const navReady = Boolean(rootNavigationState?.key);
   const [ready, setReady] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [user, setUser] = useState<MeUser | null>(null);
@@ -95,32 +97,40 @@ export default function WorkerHomeScreen() {
   }, [goToSignIn]);
 
   useEffect(() => {
+    if (!navReady) return;
     let active = true;
     void (async () => {
-      const done = await getOnboardingCompleted();
-      if (!active) return;
-      if (!done) {
-        router.replace('/onboarding');
-        return;
-      }
-      const restored = await restoreSession(http);
-      if (!active) return;
-      if (restored.networkError) {
-        setNetworkError(true);
+      try {
+        const done = await getOnboardingCompleted();
+        if (!active) return;
+        if (!done) {
+          router.replace('/onboarding');
+          return;
+        }
+        const restored = await restoreSession(http);
+        if (!active) return;
+        if (restored.networkError) {
+          setNetworkError(true);
+          setReady(true);
+          return;
+        }
+        if (!restored.user) {
+          router.replace('/sign-in');
+          return;
+        }
+        setUser(restored.user as MeUser);
         setReady(true);
-        return;
+      } catch {
+        if (active) {
+          setNetworkError(true);
+          setReady(true);
+        }
       }
-      if (!restored.user) {
-        router.replace('/sign-in');
-        return;
-      }
-      setUser(restored.user as MeUser);
-      setReady(true);
     })();
     return () => {
       active = false;
     };
-  }, [router]);
+  }, [navReady, router]);
 
   const loadNearbyShifts = useCallback(async () => {
     if (locationState.kind !== 'ready') return;
