@@ -3,14 +3,17 @@
 > **Checkpoint:** DL-02 | **Status:** Draft grounded in DL-01 audit
 
 ## 1. Problem & Goal
+
 Workers registering on Rozora need a fast, trustworthy, user-controlled way to share identity and qualification details without entering everything manually—while always keeping manual entry available as a fallback.
 
 ## 2. Users
+
 - **Student Workers:** May share Identity + Student ID / Education documents.
 - **General Workers:** May share Identity + optional Address / Education documents.
 - **Admins / Reviewers:** Review flagged mismatches, `PENDING` student IDs, and rejected/resubmitted verifications.
 
 ## 3. Core Principles
+
 1. **User Control:** Workers explicitly choose which categories to request and can cancel before consent.
 2. **Authentic Consent:** Rozora's explanation screen is **never** presented as the official DigiLocker consent screen. Official auth and consent happen exclusively on DigiLocker/MeriPehchaan.
 3. **No Fake Success:** Never invent documents, hardcode credentials, or mark identity verification `VERIFIED` merely because documents were retrieved.
@@ -18,6 +21,7 @@ Workers registering on Rozora need a fast, trustworthy, user-controlled way to s
 5. **Decoupled Eligibility:** Profile completion, identity verification, induction, and payout setup (PAN/UPI) are tracked as separate statuses.
 
 ## 4. End-to-End Flow (Steps 01–12)
+
 1. **STEP 01 — Registration:** Mobile/email OTP login/signup + explicit terms & privacy notice acceptance.
 2. **STEP 02 — Method Selection:** Prominent **Continue with DigiLocker** vs **Enter Details Manually**.
 3. **STEP 03 — Explanation Screen:** **Connect your DigiLocker — Choose what you want to share** (`IDENTITY`, `ADDRESS`, `EDUCATION`, `STUDENT`) + control panel + `Continue to DigiLocker` / `Cancel`.
@@ -28,6 +32,7 @@ Workers registering on Rozora need a fast, trustworthy, user-controlled way to s
 8. **STEP 12 — Final Confirmation & Status:** **Are these details correct?** → Submit → `VERIFICATION_PENDING` / `UNDER_REVIEW` / `VERIFIED` / `REJECTED` / `ADDITIONAL_INFO_REQUIRED`, with rejection reasons and resubmission.
 
 ## 5. Non-Goals
+
 - Storing DigiLocker passwords or OTPs.
 - Building a custom DigiLocker login/consent mimic inside React Native.
 - Blocking manual registration when DigiLocker credentials are unavailable.

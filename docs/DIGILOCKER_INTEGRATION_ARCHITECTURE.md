@@ -37,19 +37,22 @@ sequenceDiagram
 ```
 
 ## 2. Adapter Isolation (`server/api/src/services/digilocker-provider.ts`)
+
 All provider-specific OAuth2/API logic stays behind `DigiLockerProviderAdapter`:
+
 - **`MeriPehchaanDigiLockerProvider` (`mode: 'meripehchaan'`):** Live official integration when `DIGILOCKER_CLIENT_ID` & `DIGILOCKER_CLIENT_SECRET` are set.
 - **`SandboxDigiLockerProvider` (`mode: 'sandbox'`):** Deterministic dev/test adapter only when `NODE_ENV !== 'production'`.
 - **`UnconfiguredDigiLockerProvider` (`mode: 'unconfigured'`):** Production safety guard returning `503 DIGILOCKER_NOT_CONFIGURED` so production never fakes connectivity.
 
 ## 3. Environment Configuration (Server-Only)
-| Variable | Required | Purpose |
-|---|---|---|
-| `DIGILOCKER_CLIENT_ID` | Prod/Sandbox | Official MeriPehchaan requester client ID |
-| `DIGILOCKER_CLIENT_SECRET` | Prod/Sandbox | Server-side secret (never exposed to mobile) |
-| `DIGILOCKER_REDIRECT_URI` | Prod/Sandbox | Registered callback URL |
-| `DIGILOCKER_AUTHORIZE_URL` | Optional | Defaults to MeriPehchaan `/public/oauth2/1/authorize` |
-| `DIGILOCKER_TOKEN_URL` | Optional | Defaults to MeriPehchaan `/public/oauth2/2/token` |
-| `DIGILOCKER_API_BASE_URL` | Optional | Defaults to MeriPehchaan `/public/oauth2/2` |
-| `KYC_HASH_PEPPER` | Required in Prod | HMAC pepper for `aadhaarRefHash` / `digilockerIdHash` |
-| `STORAGE_SIGNING_SECRET` | Required in Prod | Signing key for private document URLs |
+
+| Variable                   | Required         | Purpose                                               |
+| -------------------------- | ---------------- | ----------------------------------------------------- |
+| `DIGILOCKER_CLIENT_ID`     | Prod/Sandbox     | Official MeriPehchaan requester client ID             |
+| `DIGILOCKER_CLIENT_SECRET` | Prod/Sandbox     | Server-side secret (never exposed to mobile)          |
+| `DIGILOCKER_REDIRECT_URI`  | Prod/Sandbox     | Registered callback URL                               |
+| `DIGILOCKER_AUTHORIZE_URL` | Optional         | Defaults to MeriPehchaan `/public/oauth2/1/authorize` |
+| `DIGILOCKER_TOKEN_URL`     | Optional         | Defaults to MeriPehchaan `/public/oauth2/2/token`     |
+| `DIGILOCKER_API_BASE_URL`  | Optional         | Defaults to MeriPehchaan `/public/oauth2/2`           |
+| `KYC_HASH_PEPPER`          | Required in Prod | HMAC pepper for `aadhaarRefHash` / `digilockerIdHash` |
+| `STORAGE_SIGNING_SECRET`   | Required in Prod | Signing key for private document URLs                 |
