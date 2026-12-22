@@ -1,4 +1,4 @@
-import { useRootNavigationState, useRouter } from 'expo-router';
+import { useRouter } from 'expo-router';
 import { useEffect, useState } from 'react';
 import { Image, Pressable, ScrollView, StyleSheet, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -206,14 +206,11 @@ const SHIFT_TYPES: readonly ShiftType[] = [
 
 export default function WorkerLandingScreen() {
   const router = useRouter();
-  const rootNavigationState = useRootNavigationState();
-  const navReady = Boolean(rootNavigationState?.key);
   const insets = useSafeAreaInsets();
   const [checkingSession, setCheckingSession] = useState(true);
   const [navigating, setNavigating] = useState(false);
 
   useEffect(() => {
-    if (!navReady) return;
     let active = true;
     void (async () => {
       try {
@@ -239,7 +236,7 @@ export default function WorkerLandingScreen() {
     return () => {
       active = false;
     };
-  }, [navReady, router]);
+  }, [router]);
 
   async function goToAuth(mode: 'login' | 'register') {
     if (navigating) return;

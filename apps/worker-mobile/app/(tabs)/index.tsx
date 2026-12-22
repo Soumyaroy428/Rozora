@@ -1,4 +1,4 @@
-import { Link, useRootNavigationState, useRouter } from 'expo-router';
+import { Link, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -65,8 +65,6 @@ function maskPhone(phone: string): string {
  */
 export default function WorkerHomeScreen() {
   const router = useRouter();
-  const rootNavigationState = useRootNavigationState();
-  const navReady = Boolean(rootNavigationState?.key);
   const [ready, setReady] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [user, setUser] = useState<MeUser | null>(null);
@@ -97,7 +95,6 @@ export default function WorkerHomeScreen() {
   }, [goToSignIn]);
 
   useEffect(() => {
-    if (!navReady) return;
     let active = true;
     void (async () => {
       try {
@@ -130,7 +127,7 @@ export default function WorkerHomeScreen() {
     return () => {
       active = false;
     };
-  }, [navReady, router]);
+  }, [router]);
 
   const loadNearbyShifts = useCallback(async () => {
     if (locationState.kind !== 'ready') return;
