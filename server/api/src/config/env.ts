@@ -29,6 +29,8 @@ const envSchema = z.object({
   DIGILOCKER_AUTHORIZE_URL: z.string().optional(),
   DIGILOCKER_TOKEN_URL: z.string().optional(),
   DIGILOCKER_API_BASE_URL: z.string().optional(),
+  KYC_HASH_PEPPER: z.string().min(16).optional(),
+  STORAGE_SIGNING_SECRET: z.string().min(16).optional(),
 });
 
 export type ApiEnv = z.infer<typeof envSchema>;
@@ -44,6 +46,16 @@ export function loadEnv(overrides?: Partial<Record<string, string>>): ApiEnv {
   if (!parsed.success) {
     const missingKeys = parsed.error.issues.map((i) => i.path.join('.')).join(', ');
     throw new Error(`Invalid environment configuration for: ${missingKeys}`);
+  }
+  if (parsed.data.NODE_ENV === 'production') {
+    const missingSecrets: string[] = [];
+    if (!parsed.data.KYC_HASH_PEPPER) missingSecrets.push('KYC_HASH_PEPPER');
+    if (!parsed.data.STORAGE_SIGNING_SECRET) missingSecrets.push('STORAGE_SIGNING_SECRET');
+    if (missingSecrets.length > 0) {
+      console.warn(
+        `[security] Missing recommended production secrets: ${missingSecrets.join(', ')}. Using dev fallback until configured.`,
+      );
+    }
   }
   return parsed.data;
 }

@@ -29,6 +29,16 @@ import {
   type SessionUser,
 } from '../../src/lib/auth';
 import { notifySessionInvalidated } from '../../src/lib/session';
+import { DigiLockerConfirmationCard } from '../../src/components/digilocker-confirmation-card';
+import {
+  DigiLockerDocumentReview,
+  type ReviewDocumentItem,
+} from '../../src/components/digilocker-document-review';
+import { DigiLockerMethodChooser } from '../../src/components/digilocker-method-chooser';
+import {
+  DigiLockerRequestExplanation,
+  type DigiLockerCategory,
+} from '../../src/components/digilocker-request-explanation';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
 
 import { API_BASE } from '../../src/lib/env';
@@ -170,9 +180,28 @@ export default function WorkerKycScreen() {
     'unconfigured',
   );
   const [digilockerConsent, setDigilockerConsent] = useState(false);
+  const [selectedCategories, setSelectedCategories] = useState<DigiLockerCategory[]>([
+    'IDENTITY',
+    'ADDRESS',
+  ]);
   const [digilockerBusy, setDigilockerBusy] = useState(false);
+  const [digilockerPhase, setDigilockerPhase] = useState<
+    'idle' | 'connecting' | 'waiting' | 'retrieving' | 'preparing'
+  >('idle');
+  const [activeDigilockerState, setActiveDigilockerState] = useState<string | null>(null);
   const [digilockerError, setDigilockerError] = useState<string | null>(null);
   const [retrievedDocs, setRetrievedDocs] = useState<string[]>([]);
+  const [retrievalStatus, setRetrievalStatus] = useState<'FULL' | 'PARTIAL' | 'EMPTY' | null>(null);
+  const [missingCategories, setMissingCategories] = useState<DigiLockerCategory[]>([]);
+  const [retrievedDocRecords, setRetrievedDocRecords] = useState<
+    Array<{
+      category: DigiLockerCategory;
+      displayName: string;
+      documentSource: 'DIGILOCKER_ISSUED' | 'DIGILOCKER_UPLOADED';
+      issuerName?: string;
+      doctype?: string;
+    }>
+  >([]);
   const [detailsSource, setDetailsSource] = useState<'DIGILOCKER' | 'MANUAL'>('MANUAL');
   const [showPersonalForm, setShowPersonalForm] = useState(true);
   const [personalBusy, setPersonalBusy] = useState(false);
@@ -182,6 +211,9 @@ export default function WorkerKycScreen() {
   const [educationBusy, setEducationBusy] = useState(false);
   const [educationError, setEducationError] = useState<string | null>(null);
   const [educationSuccess, setEducationSuccess] = useState<string | null>(null);
+  const [submitBusy, setSubmitBusy] = useState(false);
+  const [submitMessage, setSubmitMessage] = useState<string | null>(null);
+  const [submitError, setSubmitError] = useState<string | null>(null);
   const [aadhaarBusy, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
   const [aadhaarError, setAadhaarError] = useState<string | null>(null);
@@ -426,10 +458,14 @@ export default function WorkerKycScreen() {
     async (code: string, state: string) => {
       setDigilockerError(null);
       setDigilockerBusy(true);
+      setDigilockerPhase('retrieving');
       try {
         const res = await withAuthRetry(() =>
           http.request<{
             source: 'DIGILOCKER';
+            requestedCategories?: DigiLockerCategory[];
+            missingCategories?: DigiLockerCategory[];
+            retrievalStatus?: 'FULL' | 'PARTIAL' | 'EMPTY';
             draft: {
               fullName?: string;
               dobYear?: number;
@@ -439,14 +475,26 @@ export default function WorkerKycScreen() {
               state?: string;
               pincode?: string;
               supportedDocuments: string[];
+              documents?: Array<{
+                category: DigiLockerCategory;
+                displayName: string;
+                documentSource: 'DIGILOCKER_ISSUED' | 'DIGILOCKER_UPLOADED';
+                issuerName?: string;
+                doctype?: string;
+              }>;
             };
           }>('/api/v1/kyc/digilocker/exchange', {
             method: 'POST',
             body: JSON.stringify({ code, state }),
           }),
         );
+        setDigilockerPhase('preparing');
+        setActiveDigilockerState(null);
         setDetailsSource('DIGILOCKER');
         setRetrievedDocs(res.draft.supportedDocuments ?? []);
+        setRetrievedDocRecords(res.draft.documents ?? []);
+        setRetrievalStatus(res.retrievalStatus ?? null);
+        setMissingCategories(res.missingCategories ?? []);
         setShowPersonalForm(true);
         personalForm.reset({
           fullName: res.draft.fullName ?? personalForm.getValues('fullName'),
@@ -462,7 +510,11 @@ export default function WorkerKycScreen() {
         if (res.draft.fullName) aadhaarForm.setValue('fullName', res.draft.fullName);
         if (res.draft.dobYear) aadhaarForm.setValue('dobYear', String(res.draft.dobYear));
         setPersonalSuccess(
-          'DigiLocker details retrieved. Please review and correct any field below before saving.',
+          res.retrievalStatus === 'EMPTY'
+            ? 'No issued documents were returned by DigiLocker. Please complete your details manually below.'
+            : res.retrievalStatus === 'PARTIAL'
+              ? 'Some requested documents were unavailable in DigiLocker. Review the retrieved details below and fill any missing information manually.'
+              : 'DigiLocker details retrieved. Please review and correct any field below before saving.',
         );
       } catch (err) {
         if (
@@ -477,6 +529,8 @@ export default function WorkerKycScreen() {
           err instanceof Error ? err.message : 'Failed to retrieve DigiLocker details.',
         );
       } finally {
+        setActiveDigilockerState(null);
+        setDigilockerPhase('idle');
         setDigilockerBusy(false);
       }
     },
@@ -492,6 +546,8 @@ export default function WorkerKycScreen() {
       ? callbackParams.digilockerError[0]
       : callbackParams.digilockerError;
     if (cbError) {
+      setActiveDigilockerState(null);
+      setDigilockerPhase('idle');
       setDigilockerError(cbError);
       return;
     }
@@ -505,15 +561,34 @@ export default function WorkerKycScreen() {
     completeDigiLockerExchange,
   ]);
 
-  async function handleStartDigiLocker() {
+  async function handleCancelActiveDigiLockerSession() {
+    const stateToCancel = activeDigilockerState;
+    setActiveDigilockerState(null);
+    setDigilockerPhase('idle');
+    if (!stateToCancel) return;
+    try {
+      await withAuthRetry(() =>
+        http.request<{ cancelled: true }>(
+          `/api/v1/kyc/digilocker/sessions/${encodeURIComponent(stateToCancel)}/cancel`,
+          { method: 'POST' },
+        ),
+      );
+      setDigilockerError('DigiLocker connection cancelled. You can retry or enter manually.');
+    } catch {
+      setDigilockerError('Session cleared locally. You can retry or enter details manually.');
+    }
+  }
+
+  async function handleStartDigiLocker(skipCheckbox = false) {
     if (digilockerBusy) return;
-    if (!digilockerConsent) {
-      setDigilockerError('Please confirm consent before connecting DigiLocker.');
+    if (!skipCheckbox && !digilockerConsent) {
+      setDigilockerError('Please select at least one document category to continue.');
       return;
     }
     setDigilockerError(null);
     setPersonalSuccess(null);
     setDigilockerBusy(true);
+    setDigilockerPhase('connecting');
     try {
       const started = await withAuthRetry(() =>
         http.request<{
@@ -522,15 +597,22 @@ export default function WorkerKycScreen() {
           mode: 'meripehchaan' | 'sandbox' | 'unconfigured';
         }>('/api/v1/kyc/digilocker/start', {
           method: 'POST',
-          body: JSON.stringify({ consentGiven: true }),
+          body: JSON.stringify({
+            consentGiven: true,
+            requestedCategories: selectedCategories,
+          }),
         }),
       );
       if (started.mode === 'sandbox') {
         await completeDigiLockerExchange('sandbox_ok', started.state);
         return;
       }
+      setActiveDigilockerState(started.state);
+      setDigilockerPhase('waiting');
       await Linking.openURL(started.authorizeUrl);
     } catch (err) {
+      setActiveDigilockerState(null);
+      setDigilockerPhase('idle');
       if (err instanceof ApiClientError && err.status === 401) {
         await handleSessionExpired();
         return;
@@ -746,135 +828,108 @@ export default function WorkerKycScreen() {
                   </View>
                 ) : (
                   <View style={{ gap: 12 }}>
-                    <View style={{ flexDirection: 'row', gap: 10 }}>
-                      <Pressable
-                        onPress={() => {
-                          setDetailsSource('DIGILOCKER');
-                          setDigilockerError(null);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Continue with DigiLocker"
-                        style={[
-                          mobileStyles.buttonBase,
-                          detailsSource === 'DIGILOCKER'
-                            ? mobileStyles.primaryButton
-                            : mobileStyles.secondaryButton,
-                          { flex: 1 },
-                        ]}
-                      >
-                        <Text
-                          style={
-                            detailsSource === 'DIGILOCKER'
-                              ? mobileStyles.buttonTextLight
-                              : mobileStyles.buttonTextDark
-                          }
-                        >
-                          Continue with DigiLocker
-                        </Text>
-                      </Pressable>
-                      <Pressable
-                        onPress={() => {
-                          setDetailsSource('MANUAL');
-                          setDigilockerError(null);
-                        }}
-                        accessibilityRole="button"
-                        accessibilityLabel="Enter manually"
-                        style={[
-                          mobileStyles.buttonBase,
-                          detailsSource === 'MANUAL'
-                            ? mobileStyles.primaryButton
-                            : mobileStyles.secondaryButton,
-                          { flex: 1 },
-                        ]}
-                      >
-                        <Text
-                          style={
-                            detailsSource === 'MANUAL'
-                              ? mobileStyles.buttonTextLight
-                              : mobileStyles.buttonTextDark
-                          }
-                        >
-                          Enter manually
-                        </Text>
-                      </Pressable>
-                    </View>
+                    <DigiLockerMethodChooser
+                      selected={detailsSource}
+                      digilockerAvailable={digilockerAvailable}
+                      digilockerMode={digilockerMode}
+                      onSelect={(method) => {
+                        setDetailsSource(method);
+                        setDigilockerError(null);
+                      }}
+                    />
 
                     {detailsSource === 'DIGILOCKER' && (
                       <View style={{ gap: 8 }}>
-                        {!digilockerAvailable && (
-                          <Text style={MOBILE_TYPOGRAPHY.muted}>
-                            Live DigiLocker credentials are not configured on the server yet. Switch
-                            to Enter manually or try again once DIGILOCKER_CLIENT_ID is active.
-                          </Text>
-                        )}
-                        {digilockerAvailable && (
-                          <>
-                            <Pressable
-                              onPress={() => setDigilockerConsent((prev) => !prev)}
-                              accessibilityRole="checkbox"
-                              accessibilityState={{ checked: digilockerConsent }}
-                              accessibilityLabel="Consent to DigiLocker document and detail retrieval"
-                              style={{ flexDirection: 'row', alignItems: 'center', gap: 8 }}
+                        <DigiLockerRequestExplanation
+                          selectedCategories={selectedCategories}
+                          digilockerAvailable={digilockerAvailable}
+                          digilockerMode={digilockerMode}
+                          busy={digilockerBusy}
+                          onToggleCategory={(category) => {
+                            setSelectedCategories((prev) =>
+                              prev.includes(category)
+                                ? prev.filter((item) => item !== category)
+                                : [...prev, category],
+                            );
+                          }}
+                          onContinue={() => {
+                            setDigilockerConsent(true);
+                            void handleStartDigiLocker(true);
+                          }}
+                          onCancel={() => {
+                            setDetailsSource('MANUAL');
+                            setDigilockerError(null);
+                          }}
+                        />
+                        {digilockerPhase !== 'idle' && (
+                          <View style={[mobileStyles.card, { gap: 8 }]}>
+                            <ActivityIndicator color={ROZORA_COLORS.primary} />
+                            <Text
+                              style={[MOBILE_TYPOGRAPHY.body, { textAlign: 'center' }]}
+                              accessibilityLiveRegion="polite"
                             >
-                              <View
-                                style={{
-                                  width: 20,
-                                  height: 20,
-                                  borderRadius: 4,
-                                  borderWidth: 2,
-                                  borderColor: ROZORA_COLORS.primary,
-                                  backgroundColor: digilockerConsent
-                                    ? ROZORA_COLORS.primary
-                                    : 'transparent',
-                                  alignItems: 'center',
-                                  justifyContent: 'center',
-                                }}
+                              {digilockerPhase === 'connecting'
+                                ? 'Connecting securely to DigiLocker...'
+                                : digilockerPhase === 'waiting'
+                                  ? 'Waiting for official DigiLocker sign-in in your browser...'
+                                  : digilockerPhase === 'retrieving'
+                                    ? 'Retrieving your authorised documents...'
+                                    : 'Preparing your profile information...'}
+                            </Text>
+                            {digilockerPhase === 'waiting' && (
+                              <Pressable
+                                onPress={() => void handleCancelActiveDigiLockerSession()}
+                                accessibilityRole="button"
+                                accessibilityLabel="Cancel active DigiLocker session"
+                                style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
                               >
-                                {digilockerConsent && (
-                                  <Text
-                                    style={{ color: '#FFFFFF', fontSize: 12, fontWeight: '700' }}
-                                  >
-                                    ✓
-                                  </Text>
-                                )}
-                              </View>
-                              <Text style={[MOBILE_TYPOGRAPHY.body, { flex: 1 }]}>
-                                I consent to retrieve my personal details and supported documents
-                                via{' '}
-                                {digilockerMode === 'sandbox'
-                                  ? 'DigiLocker (Sandbox)'
-                                  : 'DigiLocker'}
-                                .
-                              </Text>
-                            </Pressable>
-                            <Pressable
-                              onPress={() => void handleStartDigiLocker()}
-                              disabled={digilockerBusy || !digilockerConsent}
-                              accessibilityRole="button"
-                              accessibilityLabel="Fetch details from DigiLocker"
-                              accessibilityState={{
-                                disabled: digilockerBusy || !digilockerConsent,
-                              }}
-                              style={[
-                                mobileStyles.buttonBase,
-                                mobileStyles.secondaryButton,
-                                (digilockerBusy || !digilockerConsent) && { opacity: 0.55 },
-                              ]}
-                            >
-                              <Text style={mobileStyles.buttonTextDark}>
-                                {digilockerBusy
-                                  ? 'Connecting DigiLocker...'
-                                  : 'Authorize & Fetch from DigiLocker'}
-                              </Text>
-                            </Pressable>
-                          </>
+                                <Text style={mobileStyles.buttonTextDark}>
+                                  Cancel Active Session
+                                </Text>
+                              </Pressable>
+                            )}
+                          </View>
                         )}
                         {digilockerError && (
                           <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
                             {digilockerError}
                           </Text>
                         )}
-                        {retrievedDocs.length > 0 && (
+                        <DigiLockerDocumentReview
+                          documents={retrievedDocRecords as ReviewDocumentItem[]}
+                          retrievalStatus={retrievalStatus}
+                          missingCategories={missingCategories}
+                          onFlagMismatch={(doc, note) => {
+                            if (doc.id) {
+                              void withAuthRetry(() =>
+                                http.request(`/api/v1/kyc/documents/${doc.id}/mismatch`, {
+                                  method: 'POST',
+                                  body: JSON.stringify({ note }),
+                                }),
+                              ).catch(() => {});
+                            }
+                            setPersonalSuccess(
+                              `Mismatch noted for ${doc.displayName}. Your original issued record stays unchanged.`,
+                            );
+                          }}
+                          onRemoveOptional={(doc) => {
+                            if (doc.id) {
+                              void withAuthRetry(() =>
+                                http.request(`/api/v1/kyc/documents/${doc.id}`, {
+                                  method: 'DELETE',
+                                }),
+                              ).catch(() => {});
+                            }
+                            setRetrievedDocRecords((prev) =>
+                              prev.filter((item) => item.displayName !== doc.displayName),
+                            );
+                          }}
+                          onSwitchManual={() => {
+                            setDetailsSource('MANUAL');
+                            setDigilockerError(null);
+                          }}
+                        />
+                        {retrievedDocRecords.length === 0 && retrievedDocs.length > 0 && (
                           <Text style={MOBILE_TYPOGRAPHY.muted}>
                             Retrieved documents: {retrievedDocs.join(', ')}
                           </Text>
@@ -1596,6 +1651,70 @@ export default function WorkerKycScreen() {
                   </Text>
                 </Pressable>
               </View>
+
+              <DigiLockerConfirmationCard
+                personalDetailsSaved={Boolean(meUser?.personalDetailsCompletedAt)}
+                personalSummary={
+                  meUser?.fullName
+                    ? `${meUser.fullName}${meUser.city ? `, ${meUser.city}` : ''}`
+                    : undefined
+                }
+                educationSaved={Boolean(meUser?.educationCompletedAt)}
+                educationSummary={
+                  meUser?.workerType
+                    ? `${meUser.workerType}${meUser.highestQualification ? ` · ${meUser.highestQualification}` : ''}`
+                    : undefined
+                }
+                retrievedCount={retrievedDocRecords.length || retrievedDocs.length}
+                missingCount={missingCategories.length}
+                kycStatus={kycStatus}
+                busy={submitBusy}
+                message={submitMessage}
+                error={submitError}
+                onConfirmSubmit={() => {
+                  setSubmitBusy(true);
+                  setSubmitError(null);
+                  setSubmitMessage(null);
+                  void withAuthRetry(() =>
+                    http.request<{ message: string }>('/api/v1/kyc/verification/submit', {
+                      method: 'POST',
+                      body: JSON.stringify({}),
+                    }),
+                  )
+                    .then((res) => setSubmitMessage(res.message))
+                    .catch((err) =>
+                      setSubmitError(
+                        err instanceof Error ? err.message : 'Could not submit verification.',
+                      ),
+                    )
+                    .finally(() => setSubmitBusy(false));
+                }}
+                onResubmit={() => {
+                  setSubmitBusy(true);
+                  setSubmitError(null);
+                  setSubmitMessage(null);
+                  void withAuthRetry(() =>
+                    http.request<{ message: string }>('/api/v1/kyc/verification/retry', {
+                      method: 'POST',
+                      body: JSON.stringify({}),
+                    }),
+                  )
+                    .then((res) => {
+                      setSubmitMessage(res.message);
+                      setKycStatus('PENDING');
+                    })
+                    .catch((err) =>
+                      setSubmitError(
+                        err instanceof Error ? err.message : 'Could not resubmit verification.',
+                      ),
+                    )
+                    .finally(() => setSubmitBusy(false));
+                }}
+                onGoBackEdit={() => {
+                  setShowPersonalForm(true);
+                  setSubmitError(null);
+                }}
+              />
             </>
           )}
         </ScrollView>

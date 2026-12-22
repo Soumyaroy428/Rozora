@@ -83,6 +83,7 @@ export default function WorkerSignInScreen() {
   const [sentPhone, setSentPhone] = useState('');
   const [sentEmail, setSentEmail] = useState('');
   const [serverError, setServerError] = useState<string | null>(null);
+  const [acceptedTerms, setAcceptedTerms] = useState(false);
   const [cooldownSeconds, setCooldownSeconds] = useState(0);
   const [otpExpiresInSeconds, setOtpExpiresInSeconds] = useState(0);
   const [sending, setSending] = useState(false);
@@ -120,6 +121,10 @@ export default function WorkerSignInScreen() {
 
   async function handleSendOtp(values: PhoneFormValues | EmailFormValues) {
     if (sending) return;
+    if (isRegister && !acceptedTerms) {
+      setServerError('Please accept the Terms of Service and Privacy Notice to create an account.');
+      return;
+    }
     setServerError(null);
     setSending(true);
     try {
@@ -173,7 +178,7 @@ export default function WorkerSignInScreen() {
       await setWelcomeSeen(true);
       await setOnboardingCompleted(true);
       http.setToken(res.accessToken);
-      router.replace('/(tabs)');
+      router.replace(isRegister ? '/(tabs)/kyc' : '/(tabs)');
     } catch (err) {
       if (err instanceof ApiClientError) {
         if (err.code === 'OTP_MAX_ATTEMPTS_EXCEEDED') {
@@ -395,6 +400,48 @@ export default function WorkerSignInScreen() {
                     </Text>
                   )}
                 </>
+              )}
+              {isRegister && (
+                <Pressable
+                  onPress={() => {
+                    setAcceptedTerms((prev) => !prev);
+                    setServerError(null);
+                  }}
+                  disabled={busy}
+                  accessibilityRole="checkbox"
+                  accessibilityLabel="I accept the Terms of Service and Privacy Notice"
+                  accessibilityState={{ checked: acceptedTerms, disabled: busy }}
+                  style={{
+                    flexDirection: 'row',
+                    alignItems: 'center',
+                    gap: 10,
+                    minHeight: MOBILE_TOUCH_TARGET_DP,
+                    paddingVertical: 6,
+                  }}
+                >
+                  <View
+                    style={{
+                      width: 22,
+                      height: 22,
+                      borderRadius: 6,
+                      borderWidth: 1.5,
+                      borderColor: acceptedTerms ? ROZORA_COLORS.primary : ROZORA_COLORS.border,
+                      backgroundColor: acceptedTerms
+                        ? ROZORA_COLORS.primary
+                        : ROZORA_COLORS.surface,
+                      alignItems: 'center',
+                      justifyContent: 'center',
+                    }}
+                  >
+                    {acceptedTerms && (
+                      <Text style={{ color: '#FFFFFF', fontSize: 13, fontWeight: '800' }}>✓</Text>
+                    )}
+                  </View>
+                  <Text style={[MOBILE_TYPOGRAPHY.muted, { flex: 1, lineHeight: 19 }]}>
+                    I accept Rozora&apos;s Terms of Service and Privacy Notice, and understand I
+                    control which documents I share during verification.
+                  </Text>
+                </Pressable>
               )}
               <Pressable
                 onPress={

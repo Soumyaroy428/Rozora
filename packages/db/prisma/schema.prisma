@@ -81,6 +81,32 @@ enum ReferralStatus {
   EXPIRED
 }
 
+enum DocumentCategory {
+  IDENTITY
+  ADDRESS
+  EDUCATION
+  STUDENT
+}
+
+enum DocumentSource {
+  DIGILOCKER_ISSUED
+  DIGILOCKER_UPLOADED
+  MANUAL_UPLOAD
+  MANUAL_ENTRY
+}
+
+enum DocumentStatus {
+  NOT_REQUESTED
+  REQUESTED
+  CONSENTED
+  RETRIEVED
+  VERIFICATION_PENDING
+  VERIFIED
+  REJECTED
+  FAILED
+  EXPIRED
+}
+
 model User {
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   role                 UserRole
@@ -113,19 +139,23 @@ model User {
   reliabilityScore     Decimal   @default(5.00) @map("reliability_score") @db.Decimal(3, 2)
   completedShiftsCount Int       @default(0) @map("completed_shifts_count")
   suspendedUntil       DateTime? @map("suspended_until") @db.Timestamptz()
+  termsAcceptedAt      DateTime? @map("terms_accepted_at") @db.Timestamptz()
+  privacyAcceptedAt    DateTime? @map("privacy_accepted_at") @db.Timestamptz()
   createdAt            DateTime  @default(now()) @map("created_at") @db.Timestamptz()
   updatedAt            DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
 
-  ownedStores      Store[]                @relation("EmployerStores")
-  favoriteAtStores StoreFavoriteWorker[]  @relation("FavoriteWorker")
-  bookings         ShiftBooking[]         @relation("WorkerBookings")
-  ledgerAccounts   LedgerAccount[]        @relation("AccountOwner")
-  payouts          Payout[]               @relation("WorkerPayouts")
-  timetableBlocks  WorkerTimetableBlock[] @relation("WorkerTimetable")
-  disputesRaised   ShiftDispute[]         @relation("DisputeRaisedBy")
-  disputesResolved ShiftDispute[]         @relation("DisputeResolvedBy")
-  referralsSent    WorkerReferral[]       @relation("ReferrerUser")
-  referralReceived WorkerReferral?        @relation("ReferredUser")
+  ownedStores        Store[]                    @relation("EmployerStores")
+  favoriteAtStores   StoreFavoriteWorker[]      @relation("FavoriteWorker")
+  bookings           ShiftBooking[]             @relation("WorkerBookings")
+  ledgerAccounts     LedgerAccount[]            @relation("AccountOwner")
+  payouts            Payout[]                   @relation("WorkerPayouts")
+  timetableBlocks    WorkerTimetableBlock[]     @relation("WorkerTimetable")
+  disputesRaised     ShiftDispute[]             @relation("DisputeRaisedBy")
+  disputesResolved   ShiftDispute[]             @relation("DisputeResolvedBy")
+  referralsSent      WorkerReferral[]           @relation("ReferrerUser")
+  referralReceived   WorkerReferral?            @relation("ReferredUser")
+  digilockerSessions DigiLockerConsentSession[] @relation("WorkerDigiLockerSessions")
+  workerDocuments    WorkerDocument[]           @relation("WorkerDocuments")
 
   @@map("users")
 }
@@ -351,4 +381,48 @@ model GstInvoice {
 
   @@unique([storeId, billingMonth])
   @@map("gst_invoices")
+}
+
+model DigiLockerConsentSession {
+  id                  String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerId            String    @map("worker_id") @db.Uuid
+  stateHash           String    @unique @map("state_hash") @db.VarChar(64)
+  requestedCategories Json      @default("[]") @map("requested_categories")
+  status              String    @default("REQUESTED") @db.VarChar(32)
+  consentReference    String?   @map("consent_reference") @db.VarChar(128)
+  failureReason       String?   @map("failure_reason") @db.VarChar(256)
+  expiresAt           DateTime  @map("expires_at") @db.Timestamptz()
+  completedAt         DateTime? @map("completed_at") @db.Timestamptz()
+  createdAt           DateTime  @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt           DateTime  @updatedAt @map("updated_at") @db.Timestamptz()
+
+  worker User @relation("WorkerDigiLockerSessions", fields: [workerId], references: [id])
+
+  @@index([workerId, createdAt(sort: Desc)], map: "idx_digilocker_sessions_worker")
+  @@map("digilocker_consent_sessions")
+}
+
+model WorkerDocument {
+  id                      String           @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerId                String           @map("worker_id") @db.Uuid
+  documentType            DocumentCategory @map("document_type")
+  documentSource          DocumentSource   @map("document_source")
+  displayName             String?          @map("display_name") @db.VarChar(160)
+  issuerName              String?          @map("issuer_name") @db.VarChar(160)
+  issuerDocumentReference String?          @map("issuer_document_reference") @db.VarChar(256)
+  objectKey               String?          @map("object_key") @db.VarChar(300)
+  retrievalStatus         DocumentStatus   @default(REQUESTED) @map("retrieval_status")
+  authenticityStatus      String           @default("UNVERIFIED") @map("authenticity_status") @db.VarChar(32)
+  verificationStatus      DocumentStatus   @default(VERIFICATION_PENDING) @map("verification_status")
+  sourceSnapshot          Json?            @map("source_snapshot")
+  mismatchNote            String?          @map("mismatch_note") @db.VarChar(500)
+  consentReference        String?          @map("consent_reference") @db.VarChar(128)
+  retrievedAt             DateTime?        @map("retrieved_at") @db.Timestamptz()
+  createdAt               DateTime         @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt               DateTime         @updatedAt @map("updated_at") @db.Timestamptz()
+
+  worker User @relation("WorkerDocuments", fields: [workerId], references: [id])
+
+  @@index([workerId, documentType], map: "idx_worker_documents_owner_type")
+  @@map("worker_documents")
 }

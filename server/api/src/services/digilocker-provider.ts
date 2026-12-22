@@ -1,6 +1,16 @@
 import { AppError } from '../lib/errors.js';
 
 export type GenderValue = 'MALE' | 'FEMALE' | 'OTHER' | 'PREFER_NOT_TO_SAY';
+export type DocumentCategoryValue = 'IDENTITY' | 'ADDRESS' | 'EDUCATION' | 'STUDENT';
+
+export interface DigiLockerDocumentRecord {
+  category: DocumentCategoryValue;
+  displayName: string;
+  documentSource: 'DIGILOCKER_ISSUED' | 'DIGILOCKER_UPLOADED';
+  issuerName?: string;
+  issuerDocumentReference?: string;
+  doctype?: string;
+}
 
 export interface DigiLockerProfileDraft {
   digilockerId: string;
@@ -13,6 +23,36 @@ export interface DigiLockerProfileDraft {
   pincode?: string;
   eaadhaarVerified: boolean;
   supportedDocuments: string[];
+  documents?: DigiLockerDocumentRecord[];
+}
+
+export function classifyDigiLockerCategory(doctype?: string, name?: string): DocumentCategoryValue {
+  const token = `${doctype ?? ''} ${name ?? ''}`.toUpperCase();
+  if (
+    token.includes('STUID') ||
+    token.includes('STUDENT') ||
+    token.includes('BONAFIDE') ||
+    token.includes('COLLEGE') ||
+    token.includes('ENROL')
+  ) {
+    return 'STUDENT';
+  }
+  if (
+    token.includes('MARK') ||
+    token.includes('DEGREE') ||
+    token.includes('SSCER') ||
+    token.includes('HSCER') ||
+    token.includes('XMARK') ||
+    token.includes('XIIMK') ||
+    token.includes('CERT') ||
+    token.includes('DIPLOMA')
+  ) {
+    return 'EDUCATION';
+  }
+  if (token.includes('ADDR') || token.includes('DOMICILE') || token.includes('RESID')) {
+    return 'ADDRESS';
+  }
+  return 'IDENTITY';
 }
 
 export interface DigiLockerProviderAdapter {
@@ -203,6 +243,7 @@ export class MeriPehchaanDigiLockerProvider implements DigiLockerProviderAdapter
         : `dl_${input.code.slice(0, 16)}`;
 
     const supportedDocuments: string[] = [];
+    const documents: DigiLockerDocumentRecord[] = [];
     try {
       const docsRes = await fetch(`${this.apiBaseUrl}/files/issued`, {
         headers: { Authorization: `Bearer ${accessToken}` },
@@ -210,17 +251,32 @@ export class MeriPehchaanDigiLockerProvider implements DigiLockerProviderAdapter
       });
       if (docsRes.ok) {
         const docsJson = (await docsRes.json().catch(() => ({}))) as {
-          items?: Array<{ name?: unknown; doctype?: unknown }>;
+          items?: Array<{
+            name?: unknown;
+            doctype?: unknown;
+            issuer?: unknown;
+            uri?: unknown;
+          }>;
         };
         for (const item of docsJson.items ?? []) {
-          const label =
-            typeof item.name === 'string'
-              ? item.name.trim()
-              : typeof item.doctype === 'string'
-                ? item.doctype.trim()
-                : '';
+          const doctype = typeof item.doctype === 'string' ? item.doctype.trim() : undefined;
+          const name = typeof item.name === 'string' ? item.name.trim() : undefined;
+          const label = name || doctype || '';
+          const issuerName = typeof item.issuer === 'string' ? item.issuer.trim() : undefined;
+          const issuerDocumentReference =
+            typeof item.uri === 'string' ? item.uri.trim().slice(0, 256) : undefined;
           if (label && !supportedDocuments.includes(label)) {
             supportedDocuments.push(label);
+          }
+          if (label) {
+            documents.push({
+              category: classifyDigiLockerCategory(doctype, name),
+              displayName: label.slice(0, 160),
+              documentSource: 'DIGILOCKER_ISSUED',
+              ...(issuerName ? { issuerName: issuerName.slice(0, 160) } : {}),
+              ...(issuerDocumentReference ? { issuerDocumentReference } : {}),
+              ...(doctype ? { doctype: doctype.slice(0, 32) } : {}),
+            });
           }
         }
       }
@@ -242,6 +298,13 @@ export class MeriPehchaanDigiLockerProvider implements DigiLockerProviderAdapter
           if (!supportedDocuments.includes('e-Aadhaar')) {
             supportedDocuments.unshift('e-Aadhaar');
           }
+          documents.unshift({
+            category: 'IDENTITY',
+            displayName: 'e-Aadhaar',
+            documentSource: 'DIGILOCKER_ISSUED',
+            issuerName: 'UIDAI',
+            doctype: 'ADHAR',
+          });
         }
       } catch {
         // XML fetch is best-effort; user can enter/review address manually
@@ -263,6 +326,7 @@ export class MeriPehchaanDigiLockerProvider implements DigiLockerProviderAdapter
       ...addressFields,
       eaadhaarVerified,
       supportedDocuments,
+      documents,
     };
   }
 }
@@ -300,6 +364,29 @@ export class SandboxDigiLockerProvider implements DigiLockerProviderAdapter {
       pincode: '700091',
       eaadhaarVerified: true,
       supportedDocuments: ['Aadhaar Card', 'PAN Verification Record'],
+      documents: [
+        {
+          category: 'IDENTITY',
+          displayName: 'Aadhaar Card',
+          documentSource: 'DIGILOCKER_ISSUED',
+          issuerName: 'UIDAI (Sandbox)',
+          doctype: 'ADHAR',
+        },
+        {
+          category: 'ADDRESS',
+          displayName: 'Aadhaar Address Record',
+          documentSource: 'DIGILOCKER_ISSUED',
+          issuerName: 'UIDAI (Sandbox)',
+          doctype: 'ADHAR',
+        },
+        {
+          category: 'IDENTITY',
+          displayName: 'PAN Verification Record',
+          documentSource: 'DIGILOCKER_ISSUED',
+          issuerName: 'Income Tax Department (Sandbox)',
+          doctype: 'PANCR',
+        },
+      ],
     };
   }
 }

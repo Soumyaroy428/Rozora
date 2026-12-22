@@ -77,10 +77,13 @@ export const personalDetailsSchema = z.object({
   source: z.enum(['DIGILOCKER', 'MANUAL']).default('MANUAL'),
 });
 
+export const digilockerCategorySchema = z.enum(['IDENTITY', 'ADDRESS', 'EDUCATION', 'STUDENT']);
+
 export const digilockerStartSchema = z.object({
   consentGiven: z.boolean().refine((v) => v === true, {
     message: 'Consent is required before connecting DigiLocker',
   }),
+  requestedCategories: z.array(digilockerCategorySchema).min(1).max(4).default(['IDENTITY']),
 });
 
 export const digilockerExchangeSchema = z.object({

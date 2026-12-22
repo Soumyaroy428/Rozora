@@ -55,6 +55,51 @@ export class StorageService {
     };
   }
 
+  createWorkerDocumentUploadUrl(input: {
+    workerId: string;
+    contentType: 'image/jpeg' | 'image/png' | 'image/webp' | 'application/pdf';
+    ttlSeconds?: number;
+  }): SignedUrlResult {
+    const ext =
+      input.contentType === 'image/png'
+        ? 'png'
+        : input.contentType === 'image/webp'
+          ? 'webp'
+          : input.contentType === 'application/pdf'
+            ? 'pdf'
+            : 'jpg';
+    const objectKey = `worker-documents/${input.workerId}/${randomUUID()}.${ext}`;
+    const ttlSeconds = input.ttlSeconds ?? 180;
+    const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const sig = this.sign('PUT', objectKey, exp);
+
+    return {
+      objectKey,
+      url: `${this.baseUrl}/${objectKey}?op=put&exp=${exp}&sig=${sig}`,
+      expiresAt: new Date(exp * 1000).toISOString(),
+    };
+  }
+
+  createWorkerDocumentReadUrl(input: {
+    workerId: string;
+    objectKey: string;
+    ttlSeconds?: number;
+  }): SignedUrlResult {
+    const expectedPrefix = `worker-documents/${input.workerId}/`;
+    if (!input.objectKey.startsWith(expectedPrefix)) {
+      throw new AppError(403, 'DOCUMENT_ACCESS_DENIED', 'Invalid document object key for worker');
+    }
+    const ttlSeconds = input.ttlSeconds ?? 300;
+    const exp = Math.floor(Date.now() / 1000) + ttlSeconds;
+    const sig = this.sign('GET', input.objectKey, exp);
+
+    return {
+      objectKey: input.objectKey,
+      url: `${this.baseUrl}/${input.objectKey}?op=get&exp=${exp}&sig=${sig}`,
+      expiresAt: new Date(exp * 1000).toISOString(),
+    };
+  }
+
   verifySignedToken(input: {
     method: 'PUT' | 'GET';
     objectKey: string;
