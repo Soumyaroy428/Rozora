@@ -169,7 +169,19 @@ export default function WorkerKycScreen() {
     code?: string | string[];
     state?: string | string[];
     digilockerError?: string | string[];
+    section?: string | string[];
   }>();
+  const rawSection = Array.isArray(callbackParams.section)
+    ? callbackParams.section[0]
+    : callbackParams.section;
+  const activeSection = (
+    rawSection &&
+    ['personal', 'education', 'identity', 'payout', 'confirm', 'induction'].includes(rawSection)
+      ? rawSection
+      : 'all'
+  ) as 'all' | 'personal' | 'education' | 'identity' | 'payout' | 'confirm' | 'induction';
+  const showSection = (name: 'personal' | 'education' | 'identity' | 'payout' | 'confirm') =>
+    activeSection === 'all' || activeSection === name;
   const insets = useSafeAreaInsets();
   const [meUser, setMeUser] = useState<MeUser | null>(null);
   const [kycStatus, setKycStatus] = useState<KycStatus | null>(null);
@@ -786,935 +798,985 @@ export default function WorkerKycScreen() {
             </Text>
           </Pressable>
 
+          {activeSection !== 'all' && (
+            <Pressable
+              onPress={() => router.push('/manage-profile')}
+              accessibilityRole="button"
+              accessibilityLabel="Back to Manage Profile"
+              style={[
+                mobileStyles.buttonBase,
+                mobileStyles.secondaryButton,
+                { alignSelf: 'flex-start' },
+              ]}
+            >
+              <Text style={mobileStyles.buttonTextDark}>‹ Manage Profile</Text>
+            </Pressable>
+          )}
+
+          {activeSection === 'induction' && (
+            <View style={[mobileStyles.card, { gap: 8 }]}>
+              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Induction Programme</Text>
+              <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                Complete the Rozora Induction Programme before applying for or accepting gigs. This
+                covers workplace safety, check-in/check-out rules, worker rights, payout policies,
+                and dispute procedures.
+              </Text>
+              <Text style={MOBILE_TYPOGRAPHY.muted}>
+                Status: Pending — the interactive induction module will be enabled here soon.
+              </Text>
+            </View>
+          )}
+
           {kycStatus && kycStatus !== 'VERIFIED' && (
             <>
-              <View style={[mobileStyles.card, { gap: 8 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>How your details are used</Text>
-                <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-                  Enter details exactly as printed on your documents. Rozora sends them to the
-                  verification provider to confirm your identity. Nothing is saved on this device,
-                  and no camera or photo-library permission is requested — there is no document
-                  photo upload in this step. Only the verification result is kept on your Rozora
-                  account.
-                </Text>
-              </View>
+              {showSection('identity') && (
+                <View style={[mobileStyles.card, { gap: 8 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>How your details are used</Text>
+                  <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                    Enter details exactly as printed on your documents. Rozora sends them to the
+                    verification provider to confirm your identity. Nothing is saved on this device,
+                    and no camera or photo-library permission is requested — there is no document
+                    photo upload in this step. Only the verification result is kept on your Rozora
+                    account.
+                  </Text>
+                </View>
+              )}
 
-              <View style={[mobileStyles.card, { gap: 12 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Personal details & DigiLocker</Text>
-                <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-                  Choose DigiLocker to fetch your supported personal details with consent, or enter
-                  them manually. You can review and edit all fields before saving.
-                </Text>
+              {showSection('personal') && (
+                <View style={[mobileStyles.card, { gap: 12 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Personal details & DigiLocker</Text>
+                  <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                    Choose DigiLocker to fetch your supported personal details with consent, or
+                    enter them manually. You can review and edit all fields before saving.
+                  </Text>
 
-                {meUser?.personalDetailsCompletedAt && !showPersonalForm ? (
-                  <View style={{ gap: 6 }}>
-                    <Text style={mobileStyles.successText}>
-                      Personal details saved ({meUser.personalDetailsSource ?? detailsSource})
-                    </Text>
-                    <Text style={MOBILE_TYPOGRAPHY.body}>
-                      {meUser.fullName} · Born {meUser.dobYear} · {meUser.gender}
-                    </Text>
-                    <Text style={MOBILE_TYPOGRAPHY.muted}>
-                      {meUser.addressLine}, {meUser.city}, {meUser.state} - {meUser.pincode}
-                    </Text>
-                    <Pressable
-                      onPress={() => setShowPersonalForm(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit personal details"
-                      style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
-                    >
-                      <Text style={mobileStyles.buttonTextDark}>Edit Personal Details</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View style={{ gap: 12 }}>
-                    <DigiLockerMethodChooser
-                      selected={detailsSource}
-                      digilockerAvailable={digilockerAvailable}
-                      digilockerMode={digilockerMode}
-                      onSelect={(method) => {
-                        setDetailsSource(method);
-                        setDigilockerError(null);
-                      }}
-                    />
+                  {meUser?.personalDetailsCompletedAt && !showPersonalForm ? (
+                    <View style={{ gap: 6 }}>
+                      <Text style={mobileStyles.successText}>
+                        Personal details saved ({meUser.personalDetailsSource ?? detailsSource})
+                      </Text>
+                      <Text style={MOBILE_TYPOGRAPHY.body}>
+                        {meUser.fullName} · Born {meUser.dobYear} · {meUser.gender}
+                      </Text>
+                      <Text style={MOBILE_TYPOGRAPHY.muted}>
+                        {meUser.addressLine}, {meUser.city}, {meUser.state} - {meUser.pincode}
+                      </Text>
+                      <Pressable
+                        onPress={() => setShowPersonalForm(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit personal details"
+                        style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                      >
+                        <Text style={mobileStyles.buttonTextDark}>Edit Personal Details</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 12 }}>
+                      <DigiLockerMethodChooser
+                        selected={detailsSource}
+                        digilockerAvailable={digilockerAvailable}
+                        digilockerMode={digilockerMode}
+                        onSelect={(method) => {
+                          setDetailsSource(method);
+                          setDigilockerError(null);
+                        }}
+                      />
 
-                    {detailsSource === 'DIGILOCKER' && (
-                      <View style={{ gap: 8 }}>
-                        <DigiLockerRequestExplanation
-                          selectedCategories={selectedCategories}
-                          digilockerAvailable={digilockerAvailable}
-                          digilockerMode={digilockerMode}
-                          busy={digilockerBusy}
-                          onToggleCategory={(category) => {
-                            setSelectedCategories((prev) =>
-                              prev.includes(category)
-                                ? prev.filter((item) => item !== category)
-                                : [...prev, category],
-                            );
-                          }}
-                          onContinue={() => {
-                            setDigilockerConsent(true);
-                            void handleStartDigiLocker(true);
-                          }}
-                          onCancel={() => {
-                            setDetailsSource('MANUAL');
-                            setDigilockerError(null);
-                          }}
-                        />
-                        {digilockerPhase !== 'idle' && (
-                          <View style={[mobileStyles.card, { gap: 8 }]}>
-                            <ActivityIndicator color={ROZORA_COLORS.primary} />
-                            <Text
-                              style={[MOBILE_TYPOGRAPHY.body, { textAlign: 'center' }]}
-                              accessibilityLiveRegion="polite"
-                            >
-                              {digilockerPhase === 'connecting'
-                                ? 'Connecting securely to DigiLocker...'
-                                : digilockerPhase === 'waiting'
-                                  ? 'Waiting for official DigiLocker sign-in in your browser...'
-                                  : digilockerPhase === 'retrieving'
-                                    ? 'Retrieving your authorised documents...'
-                                    : 'Preparing your profile information...'}
-                            </Text>
-                            {digilockerPhase === 'waiting' && (
-                              <Pressable
-                                onPress={() => void handleCancelActiveDigiLockerSession()}
-                                accessibilityRole="button"
-                                accessibilityLabel="Cancel active DigiLocker session"
-                                style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                      {detailsSource === 'DIGILOCKER' && (
+                        <View style={{ gap: 8 }}>
+                          <DigiLockerRequestExplanation
+                            selectedCategories={selectedCategories}
+                            digilockerAvailable={digilockerAvailable}
+                            digilockerMode={digilockerMode}
+                            busy={digilockerBusy}
+                            onToggleCategory={(category) => {
+                              setSelectedCategories((prev) =>
+                                prev.includes(category)
+                                  ? prev.filter((item) => item !== category)
+                                  : [...prev, category],
+                              );
+                            }}
+                            onContinue={() => {
+                              setDigilockerConsent(true);
+                              void handleStartDigiLocker(true);
+                            }}
+                            onCancel={() => {
+                              setDetailsSource('MANUAL');
+                              setDigilockerError(null);
+                            }}
+                          />
+                          {digilockerPhase !== 'idle' && (
+                            <View style={[mobileStyles.card, { gap: 8 }]}>
+                              <ActivityIndicator color={ROZORA_COLORS.primary} />
+                              <Text
+                                style={[MOBILE_TYPOGRAPHY.body, { textAlign: 'center' }]}
+                                accessibilityLiveRegion="polite"
                               >
-                                <Text style={mobileStyles.buttonTextDark}>
-                                  Cancel Active Session
-                                </Text>
-                              </Pressable>
-                            )}
-                          </View>
+                                {digilockerPhase === 'connecting'
+                                  ? 'Connecting securely to DigiLocker...'
+                                  : digilockerPhase === 'waiting'
+                                    ? 'Waiting for official DigiLocker sign-in in your browser...'
+                                    : digilockerPhase === 'retrieving'
+                                      ? 'Retrieving your authorised documents...'
+                                      : 'Preparing your profile information...'}
+                              </Text>
+                              {digilockerPhase === 'waiting' && (
+                                <Pressable
+                                  onPress={() => void handleCancelActiveDigiLockerSession()}
+                                  accessibilityRole="button"
+                                  accessibilityLabel="Cancel active DigiLocker session"
+                                  style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                                >
+                                  <Text style={mobileStyles.buttonTextDark}>
+                                    Cancel Active Session
+                                  </Text>
+                                </Pressable>
+                              )}
+                            </View>
+                          )}
+                          {digilockerError && (
+                            <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                              {digilockerError}
+                            </Text>
+                          )}
+                          <DigiLockerDocumentReview
+                            documents={retrievedDocRecords as ReviewDocumentItem[]}
+                            retrievalStatus={retrievalStatus}
+                            missingCategories={missingCategories}
+                            onFlagMismatch={(doc, note) => {
+                              if (doc.id) {
+                                void withAuthRetry(() =>
+                                  http.request(`/api/v1/kyc/documents/${doc.id}/mismatch`, {
+                                    method: 'POST',
+                                    body: JSON.stringify({ note }),
+                                  }),
+                                ).catch(() => {});
+                              }
+                              setPersonalSuccess(
+                                `Mismatch noted for ${doc.displayName}. Your original issued record stays unchanged.`,
+                              );
+                            }}
+                            onRemoveOptional={(doc) => {
+                              if (doc.id) {
+                                void withAuthRetry(() =>
+                                  http.request(`/api/v1/kyc/documents/${doc.id}`, {
+                                    method: 'DELETE',
+                                  }),
+                                ).catch(() => {});
+                              }
+                              setRetrievedDocRecords((prev) =>
+                                prev.filter((item) => item.displayName !== doc.displayName),
+                              );
+                            }}
+                            onSwitchManual={() => {
+                              setDetailsSource('MANUAL');
+                              setDigilockerError(null);
+                            }}
+                          />
+                          {retrievedDocRecords.length === 0 && retrievedDocs.length > 0 && (
+                            <Text style={MOBILE_TYPOGRAPHY.muted}>
+                              Retrieved documents: {retrievedDocs.join(', ')}
+                            </Text>
+                          )}
+                        </View>
+                      )}
+
+                      {personalError && (
+                        <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                          {personalError}
+                        </Text>
+                      )}
+                      {personalSuccess && (
+                        <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
+                          {personalSuccess}
+                        </Text>
+                      )}
+
+                      <Text style={MOBILE_TYPOGRAPHY.muted}>
+                        Review and correct any details below before submitting ({detailsSource}):
+                      </Text>
+
+                      <Controller
+                        control={personalForm.control}
+                        name="fullName"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="Full name (as on ID)"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            maxLength={120}
+                            editable={!personalBusy}
+                            accessibilityLabel="Personal full name"
+                            style={mobileStyles.input}
+                          />
                         )}
-                        {digilockerError && (
-                          <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
-                            {digilockerError}
-                          </Text>
+                      />
+                      {personalForm.formState.errors.fullName?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.fullName.message}
+                        </Text>
+                      )}
+
+                      <Controller
+                        control={personalForm.control}
+                        name="dobYear"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="Birth year (e.g. 2002)"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            keyboardType="number-pad"
+                            maxLength={4}
+                            editable={!personalBusy}
+                            accessibilityLabel="Personal birth year"
+                            style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                          />
                         )}
-                        <DigiLockerDocumentReview
-                          documents={retrievedDocRecords as ReviewDocumentItem[]}
-                          retrievalStatus={retrievalStatus}
-                          missingCategories={missingCategories}
-                          onFlagMismatch={(doc, note) => {
-                            if (doc.id) {
-                              void withAuthRetry(() =>
-                                http.request(`/api/v1/kyc/documents/${doc.id}/mismatch`, {
-                                  method: 'POST',
-                                  body: JSON.stringify({ note }),
-                                }),
-                              ).catch(() => {});
-                            }
-                            setPersonalSuccess(
-                              `Mismatch noted for ${doc.displayName}. Your original issued record stays unchanged.`,
-                            );
-                          }}
-                          onRemoveOptional={(doc) => {
-                            if (doc.id) {
-                              void withAuthRetry(() =>
-                                http.request(`/api/v1/kyc/documents/${doc.id}`, {
-                                  method: 'DELETE',
-                                }),
-                              ).catch(() => {});
-                            }
-                            setRetrievedDocRecords((prev) =>
-                              prev.filter((item) => item.displayName !== doc.displayName),
-                            );
-                          }}
-                          onSwitchManual={() => {
-                            setDetailsSource('MANUAL');
-                            setDigilockerError(null);
-                          }}
-                        />
-                        {retrievedDocRecords.length === 0 && retrievedDocs.length > 0 && (
-                          <Text style={MOBILE_TYPOGRAPHY.muted}>
-                            Retrieved documents: {retrievedDocs.join(', ')}
-                          </Text>
-                        )}
+                      />
+                      {personalForm.formState.errors.dobYear?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.dobYear.message}
+                        </Text>
+                      )}
+
+                      <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
+                        {GENDER_OPTIONS.map((opt) => {
+                          const selected = personalForm.watch('gender') === opt.value;
+                          return (
+                            <Pressable
+                              key={opt.value}
+                              onPress={() => personalForm.setValue('gender', opt.value)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              style={[
+                                mobileStyles.buttonBase,
+                                selected
+                                  ? mobileStyles.primaryButton
+                                  : mobileStyles.secondaryButton,
+                                { paddingHorizontal: 12, paddingVertical: 8, minHeight: 38 },
+                              ]}
+                            >
+                              <Text
+                                style={
+                                  selected
+                                    ? mobileStyles.buttonTextLight
+                                    : mobileStyles.buttonTextDark
+                                }
+                              >
+                                {opt.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
                       </View>
-                    )}
 
-                    {personalError && (
-                      <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
-                        {personalError}
-                      </Text>
-                    )}
-                    {personalSuccess && (
-                      <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
-                        {personalSuccess}
-                      </Text>
-                    )}
-
-                    <Text style={MOBILE_TYPOGRAPHY.muted}>
-                      Review and correct any details below before submitting ({detailsSource}):
-                    </Text>
-
-                    <Controller
-                      control={personalForm.control}
-                      name="fullName"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="Full name (as on ID)"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          maxLength={120}
-                          editable={!personalBusy}
-                          accessibilityLabel="Personal full name"
-                          style={mobileStyles.input}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.fullName?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.fullName.message}
-                      </Text>
-                    )}
-
-                    <Controller
-                      control={personalForm.control}
-                      name="dobYear"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="Birth year (e.g. 2002)"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          keyboardType="number-pad"
-                          maxLength={4}
-                          editable={!personalBusy}
-                          accessibilityLabel="Personal birth year"
-                          style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.dobYear?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.dobYear.message}
-                      </Text>
-                    )}
-
-                    <View style={{ flexDirection: 'row', flexWrap: 'wrap', gap: 8 }}>
-                      {GENDER_OPTIONS.map((opt) => {
-                        const selected = personalForm.watch('gender') === opt.value;
-                        return (
-                          <Pressable
-                            key={opt.value}
-                            onPress={() => personalForm.setValue('gender', opt.value)}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            style={[
-                              mobileStyles.buttonBase,
-                              selected ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
-                              { paddingHorizontal: 12, paddingVertical: 8, minHeight: 38 },
-                            ]}
-                          >
-                            <Text
-                              style={
-                                selected
-                                  ? mobileStyles.buttonTextLight
-                                  : mobileStyles.buttonTextDark
-                              }
-                            >
-                              {opt.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    <Controller
-                      control={personalForm.control}
-                      name="addressLine"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="Street address"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          maxLength={300}
-                          editable={!personalBusy}
-                          accessibilityLabel="Street address"
-                          style={mobileStyles.input}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.addressLine?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.addressLine.message}
-                      </Text>
-                    )}
-
-                    <Controller
-                      control={personalForm.control}
-                      name="city"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="City"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          maxLength={80}
-                          editable={!personalBusy}
-                          accessibilityLabel="City"
-                          style={mobileStyles.input}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.city?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.city.message}
-                      </Text>
-                    )}
-
-                    <Controller
-                      control={personalForm.control}
-                      name="state"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="State"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          maxLength={80}
-                          editable={!personalBusy}
-                          accessibilityLabel="State"
-                          style={mobileStyles.input}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.state?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.state.message}
-                      </Text>
-                    )}
-
-                    <Controller
-                      control={personalForm.control}
-                      name="pincode"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="6-digit Pincode"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          keyboardType="number-pad"
-                          maxLength={6}
-                          editable={!personalBusy}
-                          accessibilityLabel="Pincode"
-                          style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                        />
-                      )}
-                    />
-                    {personalForm.formState.errors.pincode?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {personalForm.formState.errors.pincode.message}
-                      </Text>
-                    )}
-
-                    <Pressable
-                      onPress={personalForm.handleSubmit(handleSavePersonalDetails)}
-                      disabled={personalBusy}
-                      accessibilityRole="button"
-                      accessibilityLabel="Save personal details"
-                      accessibilityState={{ disabled: personalBusy }}
-                      style={[
-                        mobileStyles.buttonBase,
-                        mobileStyles.primaryButton,
-                        personalBusy && { opacity: 0.55 },
-                      ]}
-                    >
-                      <Text style={mobileStyles.buttonTextLight}>
-                        {personalBusy ? 'Saving...' : 'Review & Save Personal Details'}
-                      </Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
-
-              <View style={[mobileStyles.card, { gap: 12 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Education details</Text>
-                <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
-                  Select whether you are a Student or General Worker and share your qualification
-                  details.
-                </Text>
-
-                {meUser?.educationCompletedAt && !showEducationForm ? (
-                  <View style={{ gap: 6 }}>
-                    <Text style={mobileStyles.successText}>
-                      Education saved (
-                      {meUser.workerType === 'STUDENT' ? 'Student' : 'General Worker'})
-                    </Text>
-                    <Text style={MOBILE_TYPOGRAPHY.body}>
-                      Qualification: {meUser.highestQualification}
-                    </Text>
-                    {meUser.workerType === 'STUDENT' && (
-                      <>
-                        <Text style={MOBILE_TYPOGRAPHY.muted}>
-                          {meUser.collegeName} · {meUser.courseName} ({meUser.department}), Year{' '}
-                          {meUser.academicYear}
+                      <Controller
+                        control={personalForm.control}
+                        name="addressLine"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="Street address"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            maxLength={300}
+                            editable={!personalBusy}
+                            accessibilityLabel="Street address"
+                            style={mobileStyles.input}
+                          />
+                        )}
+                      />
+                      {personalForm.formState.errors.addressLine?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.addressLine.message}
                         </Text>
-                        <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                          Student ID status: {meUser.studentIdStatus ?? 'NOT_SUBMITTED'}
-                        </Text>
-                      </>
-                    )}
-                    <Pressable
-                      onPress={() => setShowEducationForm(true)}
-                      accessibilityRole="button"
-                      accessibilityLabel="Edit education details"
-                      style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
-                    >
-                      <Text style={mobileStyles.buttonTextDark}>Edit Education Details</Text>
-                    </Pressable>
-                  </View>
-                ) : (
-                  <View style={{ gap: 12 }}>
-                    <View style={{ flexDirection: 'row', gap: 10 }}>
-                      {(
-                        [
-                          { value: 'STUDENT', label: 'Student' },
-                          { value: 'GENERAL', label: 'General Worker' },
-                        ] as const
-                      ).map((opt) => {
-                        const selected = educationForm.watch('workerType') === opt.value;
-                        return (
-                          <Pressable
-                            key={opt.value}
-                            onPress={() => educationForm.setValue('workerType', opt.value)}
-                            accessibilityRole="button"
-                            accessibilityState={{ selected }}
-                            style={[
-                              mobileStyles.buttonBase,
-                              selected ? mobileStyles.primaryButton : mobileStyles.secondaryButton,
-                              { flex: 1 },
-                            ]}
-                          >
-                            <Text
-                              style={
-                                selected
-                                  ? mobileStyles.buttonTextLight
-                                  : mobileStyles.buttonTextDark
-                              }
-                            >
-                              {opt.label}
-                            </Text>
-                          </Pressable>
-                        );
-                      })}
-                    </View>
-
-                    {educationError && (
-                      <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
-                        {educationError}
-                      </Text>
-                    )}
-                    {educationSuccess && (
-                      <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
-                        {educationSuccess}
-                      </Text>
-                    )}
-
-                    <Controller
-                      control={educationForm.control}
-                      name="highestQualification"
-                      render={({ field: { onChange, onBlur, value } }) => (
-                        <TextInput
-                          value={value}
-                          onChangeText={onChange}
-                          onBlur={onBlur}
-                          placeholder="Qualification (e.g. B.Tech, B.Com, 12th Pass)"
-                          placeholderTextColor={ROZORA_COLORS.textMuted}
-                          maxLength={120}
-                          editable={!educationBusy}
-                          accessibilityLabel="Highest qualification"
-                          style={mobileStyles.input}
-                        />
                       )}
-                    />
-                    {educationForm.formState.errors.highestQualification?.message && (
-                      <Text style={mobileStyles.errorText}>
-                        {educationForm.formState.errors.highestQualification.message}
+
+                      <Controller
+                        control={personalForm.control}
+                        name="city"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="City"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            maxLength={80}
+                            editable={!personalBusy}
+                            accessibilityLabel="City"
+                            style={mobileStyles.input}
+                          />
+                        )}
+                      />
+                      {personalForm.formState.errors.city?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.city.message}
+                        </Text>
+                      )}
+
+                      <Controller
+                        control={personalForm.control}
+                        name="state"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="State"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            maxLength={80}
+                            editable={!personalBusy}
+                            accessibilityLabel="State"
+                            style={mobileStyles.input}
+                          />
+                        )}
+                      />
+                      {personalForm.formState.errors.state?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.state.message}
+                        </Text>
+                      )}
+
+                      <Controller
+                        control={personalForm.control}
+                        name="pincode"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="6-digit Pincode"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            keyboardType="number-pad"
+                            maxLength={6}
+                            editable={!personalBusy}
+                            accessibilityLabel="Pincode"
+                            style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                          />
+                        )}
+                      />
+                      {personalForm.formState.errors.pincode?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {personalForm.formState.errors.pincode.message}
+                        </Text>
+                      )}
+
+                      <Pressable
+                        onPress={personalForm.handleSubmit(handleSavePersonalDetails)}
+                        disabled={personalBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Save personal details"
+                        accessibilityState={{ disabled: personalBusy }}
+                        style={[
+                          mobileStyles.buttonBase,
+                          mobileStyles.primaryButton,
+                          personalBusy && { opacity: 0.55 },
+                        ]}
+                      >
+                        <Text style={mobileStyles.buttonTextLight}>
+                          {personalBusy ? 'Saving...' : 'Review & Save Personal Details'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {showSection('education') && (
+                <View style={[mobileStyles.card, { gap: 12 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Education details</Text>
+                  <Text style={{ ...MOBILE_TYPOGRAPHY.body, lineHeight: 22 }}>
+                    Select whether you are a Student or General Worker and share your qualification
+                    details.
+                  </Text>
+
+                  {meUser?.educationCompletedAt && !showEducationForm ? (
+                    <View style={{ gap: 6 }}>
+                      <Text style={mobileStyles.successText}>
+                        Education saved (
+                        {meUser.workerType === 'STUDENT' ? 'Student' : 'General Worker'})
                       </Text>
-                    )}
-
-                    {educationForm.watch('workerType') === 'STUDENT' && (
-                      <>
-                        <Controller
-                          control={educationForm.control}
-                          name="collegeName"
-                          render={({ field: { onChange, onBlur, value } }) => (
-                            <TextInput
-                              value={value ?? ''}
-                              onChangeText={onChange}
-                              onBlur={onBlur}
-                              placeholder="College / Institution name"
-                              placeholderTextColor={ROZORA_COLORS.textMuted}
-                              maxLength={160}
-                              editable={!educationBusy}
-                              accessibilityLabel="College name"
-                              style={mobileStyles.input}
-                            />
-                          )}
-                        />
-                        {educationForm.formState.errors.collegeName?.message && (
-                          <Text style={mobileStyles.errorText}>
-                            {educationForm.formState.errors.collegeName.message}
-                          </Text>
-                        )}
-
-                        <Controller
-                          control={educationForm.control}
-                          name="courseName"
-                          render={({ field: { onChange, onBlur, value } }) => (
-                            <TextInput
-                              value={value ?? ''}
-                              onChangeText={onChange}
-                              onBlur={onBlur}
-                              placeholder="Course (e.g. B.Tech, BBA, B.Sc)"
-                              placeholderTextColor={ROZORA_COLORS.textMuted}
-                              maxLength={120}
-                              editable={!educationBusy}
-                              accessibilityLabel="Course name"
-                              style={mobileStyles.input}
-                            />
-                          )}
-                        />
-                        {educationForm.formState.errors.courseName?.message && (
-                          <Text style={mobileStyles.errorText}>
-                            {educationForm.formState.errors.courseName.message}
-                          </Text>
-                        )}
-
-                        <Controller
-                          control={educationForm.control}
-                          name="department"
-                          render={({ field: { onChange, onBlur, value } }) => (
-                            <TextInput
-                              value={value ?? ''}
-                              onChangeText={onChange}
-                              onBlur={onBlur}
-                              placeholder="Department (e.g. CSE, Finance)"
-                              placeholderTextColor={ROZORA_COLORS.textMuted}
-                              maxLength={120}
-                              editable={!educationBusy}
-                              accessibilityLabel="Department"
-                              style={mobileStyles.input}
-                            />
-                          )}
-                        />
-                        {educationForm.formState.errors.department?.message && (
-                          <Text style={mobileStyles.errorText}>
-                            {educationForm.formState.errors.department.message}
-                          </Text>
-                        )}
-
-                        <Controller
-                          control={educationForm.control}
-                          name="academicYear"
-                          render={({ field: { onChange, onBlur, value } }) => (
-                            <TextInput
-                              value={value ?? ''}
-                              onChangeText={onChange}
-                              onBlur={onBlur}
-                              placeholder="Current academic year (1 to 6)"
-                              placeholderTextColor={ROZORA_COLORS.textMuted}
-                              keyboardType="number-pad"
-                              maxLength={1}
-                              editable={!educationBusy}
-                              accessibilityLabel="Academic year"
-                              style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                            />
-                          )}
-                        />
-                        {educationForm.formState.errors.academicYear?.message && (
-                          <Text style={mobileStyles.errorText}>
-                            {educationForm.formState.errors.academicYear.message}
-                          </Text>
-                        )}
-
-                        <Controller
-                          control={educationForm.control}
-                          name="studentIdNumber"
-                          render={({ field: { onChange, onBlur, value } }) => (
-                            <TextInput
-                              value={value ?? ''}
-                              onChangeText={onChange}
-                              onBlur={onBlur}
-                              placeholder="Student ID number (optional for verification)"
-                              placeholderTextColor={ROZORA_COLORS.textMuted}
-                              maxLength={60}
-                              editable={!educationBusy}
-                              accessibilityLabel="Student ID number"
-                              style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                            />
-                          )}
-                        />
-                      </>
-                    )}
-
-                    <Pressable
-                      onPress={educationForm.handleSubmit(handleSaveEducationDetails)}
-                      disabled={educationBusy}
-                      accessibilityRole="button"
-                      accessibilityLabel="Save education details"
-                      accessibilityState={{ disabled: educationBusy }}
-                      style={[
-                        mobileStyles.buttonBase,
-                        mobileStyles.primaryButton,
-                        educationBusy && { opacity: 0.55 },
-                      ]}
-                    >
-                      <Text style={mobileStyles.buttonTextLight}>
-                        {educationBusy ? 'Saving...' : 'Save Education Details'}
+                      <Text style={MOBILE_TYPOGRAPHY.body}>
+                        Qualification: {meUser.highestQualification}
                       </Text>
-                    </Pressable>
-                  </View>
-                )}
-              </View>
+                      {meUser.workerType === 'STUDENT' && (
+                        <>
+                          <Text style={MOBILE_TYPOGRAPHY.muted}>
+                            {meUser.collegeName} · {meUser.courseName} ({meUser.department}), Year{' '}
+                            {meUser.academicYear}
+                          </Text>
+                          <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                            Student ID status: {meUser.studentIdStatus ?? 'NOT_SUBMITTED'}
+                          </Text>
+                        </>
+                      )}
+                      <Pressable
+                        onPress={() => setShowEducationForm(true)}
+                        accessibilityRole="button"
+                        accessibilityLabel="Edit education details"
+                        style={[mobileStyles.buttonBase, mobileStyles.secondaryButton]}
+                      >
+                        <Text style={mobileStyles.buttonTextDark}>Edit Education Details</Text>
+                      </Pressable>
+                    </View>
+                  ) : (
+                    <View style={{ gap: 12 }}>
+                      <View style={{ flexDirection: 'row', gap: 10 }}>
+                        {(
+                          [
+                            { value: 'STUDENT', label: 'Student' },
+                            { value: 'GENERAL', label: 'General Worker' },
+                          ] as const
+                        ).map((opt) => {
+                          const selected = educationForm.watch('workerType') === opt.value;
+                          return (
+                            <Pressable
+                              key={opt.value}
+                              onPress={() => educationForm.setValue('workerType', opt.value)}
+                              accessibilityRole="button"
+                              accessibilityState={{ selected }}
+                              style={[
+                                mobileStyles.buttonBase,
+                                selected
+                                  ? mobileStyles.primaryButton
+                                  : mobileStyles.secondaryButton,
+                                { flex: 1 },
+                              ]}
+                            >
+                              <Text
+                                style={
+                                  selected
+                                    ? mobileStyles.buttonTextLight
+                                    : mobileStyles.buttonTextDark
+                                }
+                              >
+                                {opt.label}
+                              </Text>
+                            </Pressable>
+                          );
+                        })}
+                      </View>
 
-              <View style={[mobileStyles.card, { gap: 12 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Aadhaar OKYC verification</Text>
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Enter the OKYC reference ID from your Aadhaar verification session (not your
-                  12-digit Aadhaar number), your full name, and birth year.
-                </Text>
-                {aadhaarError && (
-                  <Text
-                    style={mobileStyles.errorText}
-                    accessibilityLabel={`Aadhaar error: ${aadhaarError}`}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {aadhaarError}
-                  </Text>
-                )}
-                {aadhaarSuccess && (
-                  <Text
-                    style={mobileStyles.successText}
-                    accessibilityLabel={aadhaarSuccess}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {aadhaarSuccess}
-                  </Text>
-                )}
-                <Controller
-                  control={aadhaarForm.control}
-                  name="referenceId"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      placeholder="OKYC reference ID"
-                      placeholderTextColor={ROZORA_COLORS.textMuted}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      maxLength={128}
-                      returnKeyType="next"
-                      editable={!aadhaarBusy}
-                      accessibilityLabel="Aadhaar OKYC reference ID"
-                      style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                    />
-                  )}
-                />
-                {aadhaarRefError && (
-                  <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarRefError}>
-                    {aadhaarRefError}
-                  </Text>
-                )}
-                <Controller
-                  control={aadhaarForm.control}
-                  name="fullName"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      placeholder="Full name as on Aadhaar"
-                      placeholderTextColor={ROZORA_COLORS.textMuted}
-                      autoComplete="name"
-                      textContentType="name"
-                      maxLength={120}
-                      returnKeyType="next"
-                      editable={!aadhaarBusy}
-                      accessibilityLabel="Full name as on Aadhaar"
-                      style={mobileStyles.input}
-                    />
-                  )}
-                />
-                {aadhaarNameError && (
-                  <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarNameError}>
-                    {aadhaarNameError}
-                  </Text>
-                )}
-                <Controller
-                  control={aadhaarForm.control}
-                  name="dobYear"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      placeholder="Birth year (e.g. 2002)"
-                      placeholderTextColor={ROZORA_COLORS.textMuted}
-                      keyboardType="number-pad"
-                      maxLength={4}
-                      returnKeyType="done"
-                      editable={!aadhaarBusy}
-                      accessibilityLabel="Birth year"
-                      style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                      onSubmitEditing={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
-                    />
-                  )}
-                />
-                {aadhaarDobError && (
-                  <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarDobError}>
-                    {aadhaarDobError}
-                  </Text>
-                )}
-                <Pressable
-                  onPress={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
-                  disabled={aadhaarBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Verify Aadhaar OKYC"
-                  accessibilityState={{ disabled: aadhaarBusy }}
-                  style={[
-                    mobileStyles.buttonBase,
-                    mobileStyles.primaryButton,
-                    aadhaarBusy && { opacity: 0.55 },
-                  ]}
-                >
-                  <Text style={mobileStyles.buttonTextLight}>
-                    {aadhaarBusy ? 'Verifying...' : 'Verify Aadhaar'}
-                  </Text>
-                </Pressable>
-              </View>
+                      {educationError && (
+                        <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
+                          {educationError}
+                        </Text>
+                      )}
+                      {educationSuccess && (
+                        <Text style={mobileStyles.successText} accessibilityLiveRegion="polite">
+                          {educationSuccess}
+                        </Text>
+                      )}
 
-              <View style={[mobileStyles.card, { gap: 12 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>PAN verification</Text>
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Enter your 10-character PAN exactly as issued (letters and digits, uppercase).
-                </Text>
-                {panError && (
-                  <Text
-                    style={mobileStyles.errorText}
-                    accessibilityLabel={`PAN error: ${panError}`}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {panError}
-                  </Text>
-                )}
-                {panSuccess && (
-                  <Text
-                    style={mobileStyles.successText}
-                    accessibilityLabel={panSuccess}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {panSuccess}
-                  </Text>
-                )}
-                <Controller
-                  control={panForm.control}
-                  name="pan"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={(text) => onChange(text.toUpperCase())}
-                      onBlur={onBlur}
-                      placeholder="PAN number (e.g. ABCDE1234F)"
-                      placeholderTextColor={ROZORA_COLORS.textMuted}
-                      autoCapitalize="characters"
-                      autoCorrect={false}
-                      maxLength={10}
-                      returnKeyType="done"
-                      editable={!panBusy}
-                      accessibilityLabel="PAN number"
-                      style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                      onSubmitEditing={panForm.handleSubmit(handleVerifyPan)}
-                    />
-                  )}
-                />
-                {panValueError && (
-                  <Text style={mobileStyles.errorText} accessibilityLabel={panValueError}>
-                    {panValueError}
-                  </Text>
-                )}
-                <Pressable
-                  onPress={panForm.handleSubmit(handleVerifyPan)}
-                  disabled={panBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Verify PAN"
-                  accessibilityState={{ disabled: panBusy }}
-                  style={[
-                    mobileStyles.buttonBase,
-                    mobileStyles.primaryButton,
-                    panBusy && { opacity: 0.55 },
-                  ]}
-                >
-                  <Text style={mobileStyles.buttonTextLight}>
-                    {panBusy ? 'Verifying...' : 'Verify PAN'}
-                  </Text>
-                </Pressable>
-              </View>
+                      <Controller
+                        control={educationForm.control}
+                        name="highestQualification"
+                        render={({ field: { onChange, onBlur, value } }) => (
+                          <TextInput
+                            value={value}
+                            onChangeText={onChange}
+                            onBlur={onBlur}
+                            placeholder="Qualification (e.g. B.Tech, B.Com, 12th Pass)"
+                            placeholderTextColor={ROZORA_COLORS.textMuted}
+                            maxLength={120}
+                            editable={!educationBusy}
+                            accessibilityLabel="Highest qualification"
+                            style={mobileStyles.input}
+                          />
+                        )}
+                      />
+                      {educationForm.formState.errors.highestQualification?.message && (
+                        <Text style={mobileStyles.errorText}>
+                          {educationForm.formState.errors.highestQualification.message}
+                        </Text>
+                      )}
 
-              <View style={[mobileStyles.card, { gap: 12 }]}>
-                <Text style={MOBILE_TYPOGRAPHY.cardTitle}>UPI account verification</Text>
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Enter your UPI VPA (e.g. yourname@okaxis). Rozora sends a penny-drop to confirm
-                  the account belongs to you — the result below comes only from the provider.
-                </Text>
-                {upiError && (
-                  <Text
-                    style={mobileStyles.errorText}
-                    accessibilityLabel={`UPI error: ${upiError}`}
-                    accessibilityLiveRegion="polite"
-                  >
-                    {upiError}
+                      {educationForm.watch('workerType') === 'STUDENT' && (
+                        <>
+                          <Controller
+                            control={educationForm.control}
+                            name="collegeName"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                              <TextInput
+                                value={value ?? ''}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="College / Institution name"
+                                placeholderTextColor={ROZORA_COLORS.textMuted}
+                                maxLength={160}
+                                editable={!educationBusy}
+                                accessibilityLabel="College name"
+                                style={mobileStyles.input}
+                              />
+                            )}
+                          />
+                          {educationForm.formState.errors.collegeName?.message && (
+                            <Text style={mobileStyles.errorText}>
+                              {educationForm.formState.errors.collegeName.message}
+                            </Text>
+                          )}
+
+                          <Controller
+                            control={educationForm.control}
+                            name="courseName"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                              <TextInput
+                                value={value ?? ''}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Course (e.g. B.Tech, BBA, B.Sc)"
+                                placeholderTextColor={ROZORA_COLORS.textMuted}
+                                maxLength={120}
+                                editable={!educationBusy}
+                                accessibilityLabel="Course name"
+                                style={mobileStyles.input}
+                              />
+                            )}
+                          />
+                          {educationForm.formState.errors.courseName?.message && (
+                            <Text style={mobileStyles.errorText}>
+                              {educationForm.formState.errors.courseName.message}
+                            </Text>
+                          )}
+
+                          <Controller
+                            control={educationForm.control}
+                            name="department"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                              <TextInput
+                                value={value ?? ''}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Department (e.g. CSE, Finance)"
+                                placeholderTextColor={ROZORA_COLORS.textMuted}
+                                maxLength={120}
+                                editable={!educationBusy}
+                                accessibilityLabel="Department"
+                                style={mobileStyles.input}
+                              />
+                            )}
+                          />
+                          {educationForm.formState.errors.department?.message && (
+                            <Text style={mobileStyles.errorText}>
+                              {educationForm.formState.errors.department.message}
+                            </Text>
+                          )}
+
+                          <Controller
+                            control={educationForm.control}
+                            name="academicYear"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                              <TextInput
+                                value={value ?? ''}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Current academic year (1 to 6)"
+                                placeholderTextColor={ROZORA_COLORS.textMuted}
+                                keyboardType="number-pad"
+                                maxLength={1}
+                                editable={!educationBusy}
+                                accessibilityLabel="Academic year"
+                                style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                              />
+                            )}
+                          />
+                          {educationForm.formState.errors.academicYear?.message && (
+                            <Text style={mobileStyles.errorText}>
+                              {educationForm.formState.errors.academicYear.message}
+                            </Text>
+                          )}
+
+                          <Controller
+                            control={educationForm.control}
+                            name="studentIdNumber"
+                            render={({ field: { onChange, onBlur, value } }) => (
+                              <TextInput
+                                value={value ?? ''}
+                                onChangeText={onChange}
+                                onBlur={onBlur}
+                                placeholder="Student ID number (optional for verification)"
+                                placeholderTextColor={ROZORA_COLORS.textMuted}
+                                maxLength={60}
+                                editable={!educationBusy}
+                                accessibilityLabel="Student ID number"
+                                style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                              />
+                            )}
+                          />
+                        </>
+                      )}
+
+                      <Pressable
+                        onPress={educationForm.handleSubmit(handleSaveEducationDetails)}
+                        disabled={educationBusy}
+                        accessibilityRole="button"
+                        accessibilityLabel="Save education details"
+                        accessibilityState={{ disabled: educationBusy }}
+                        style={[
+                          mobileStyles.buttonBase,
+                          mobileStyles.primaryButton,
+                          educationBusy && { opacity: 0.55 },
+                        ]}
+                      >
+                        <Text style={mobileStyles.buttonTextLight}>
+                          {educationBusy ? 'Saving...' : 'Save Education Details'}
+                        </Text>
+                      </Pressable>
+                    </View>
+                  )}
+                </View>
+              )}
+
+              {showSection('identity') && (
+                <View style={[mobileStyles.card, { gap: 12 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Aadhaar OKYC verification</Text>
+                  <Text style={MOBILE_TYPOGRAPHY.muted}>
+                    Enter the OKYC reference ID from your Aadhaar verification session (not your
+                    12-digit Aadhaar number), your full name, and birth year.
                   </Text>
-                )}
-                {upiResult && (
-                  <View style={{ gap: 6 }}>
+                  {aadhaarError && (
                     <Text
-                      style={[
-                        upiResult.kycStatus === 'VERIFIED'
-                          ? mobileStyles.successText
-                          : mobileStyles.errorText,
-                        MOBILE_TYPOGRAPHY.tabular,
-                      ]}
-                      accessibilityLabel={`UPI result: verified ${upiResult.verified}, name match score ${upiResult.nameMatchScore}, KYC status ${upiResult.kycStatus}`}
+                      style={mobileStyles.errorText}
+                      accessibilityLabel={`Aadhaar error: ${aadhaarError}`}
                       accessibilityLiveRegion="polite"
                     >
-                      {upiResult.kycStatus === 'VERIFIED'
-                        ? 'UPI verified — KYC complete. You can claim shifts and receive payouts.'
-                        : 'UPI check complete — KYC is still in progress. Complete Aadhaar OKYC, PAN, and a matching UPI name (score 80+) to finish, or wait for manual review.'}
+                      {aadhaarError}
                     </Text>
-                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                      Registered name: {upiResult.registeredName}
-                    </Text>
-                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                      Name match: {upiResult.nameMatchScore}%
-                    </Text>
-                    <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
-                      KYC status: {upiResult.kycStatus}
-                    </Text>
-                  </View>
-                )}
-                <Controller
-                  control={upiForm.control}
-                  name="upiVpa"
-                  render={({ field: { onChange, onBlur, value } }) => (
-                    <TextInput
-                      value={value}
-                      onChangeText={onChange}
-                      onBlur={onBlur}
-                      placeholder="UPI ID (e.g. worker@okaxis)"
-                      placeholderTextColor={ROZORA_COLORS.textMuted}
-                      autoCapitalize="none"
-                      autoCorrect={false}
-                      maxLength={100}
-                      returnKeyType="done"
-                      editable={!upiBusy}
-                      accessibilityLabel="UPI VPA"
-                      style={mobileStyles.input}
-                      onSubmitEditing={upiForm.handleSubmit(handleVerifyUpi)}
-                    />
                   )}
-                />
-                {upiVpaError && (
-                  <Text style={mobileStyles.errorText} accessibilityLabel={upiVpaError}>
-                    {upiVpaError}
-                  </Text>
-                )}
-                <Pressable
-                  onPress={upiForm.handleSubmit(handleVerifyUpi)}
-                  disabled={upiBusy}
-                  accessibilityRole="button"
-                  accessibilityLabel="Verify UPI account"
-                  accessibilityState={{ disabled: upiBusy }}
-                  style={[
-                    mobileStyles.buttonBase,
-                    mobileStyles.primaryButton,
-                    upiBusy && { opacity: 0.55 },
-                  ]}
-                >
-                  <Text style={mobileStyles.buttonTextLight}>
-                    {upiBusy ? 'Verifying...' : 'Verify UPI'}
-                  </Text>
-                </Pressable>
-              </View>
+                  {aadhaarSuccess && (
+                    <Text
+                      style={mobileStyles.successText}
+                      accessibilityLabel={aadhaarSuccess}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {aadhaarSuccess}
+                    </Text>
+                  )}
+                  <Controller
+                    control={aadhaarForm.control}
+                    name="referenceId"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="OKYC reference ID"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={128}
+                        returnKeyType="next"
+                        editable={!aadhaarBusy}
+                        accessibilityLabel="Aadhaar OKYC reference ID"
+                        style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                      />
+                    )}
+                  />
+                  {aadhaarRefError && (
+                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarRefError}>
+                      {aadhaarRefError}
+                    </Text>
+                  )}
+                  <Controller
+                    control={aadhaarForm.control}
+                    name="fullName"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="Full name as on Aadhaar"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        autoComplete="name"
+                        textContentType="name"
+                        maxLength={120}
+                        returnKeyType="next"
+                        editable={!aadhaarBusy}
+                        accessibilityLabel="Full name as on Aadhaar"
+                        style={mobileStyles.input}
+                      />
+                    )}
+                  />
+                  {aadhaarNameError && (
+                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarNameError}>
+                      {aadhaarNameError}
+                    </Text>
+                  )}
+                  <Controller
+                    control={aadhaarForm.control}
+                    name="dobYear"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="Birth year (e.g. 2002)"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        keyboardType="number-pad"
+                        maxLength={4}
+                        returnKeyType="done"
+                        editable={!aadhaarBusy}
+                        accessibilityLabel="Birth year"
+                        style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                        onSubmitEditing={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
+                      />
+                    )}
+                  />
+                  {aadhaarDobError && (
+                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarDobError}>
+                      {aadhaarDobError}
+                    </Text>
+                  )}
+                  <Pressable
+                    onPress={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
+                    disabled={aadhaarBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Verify Aadhaar OKYC"
+                    accessibilityState={{ disabled: aadhaarBusy }}
+                    style={[
+                      mobileStyles.buttonBase,
+                      mobileStyles.primaryButton,
+                      aadhaarBusy && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Text style={mobileStyles.buttonTextLight}>
+                      {aadhaarBusy ? 'Verifying...' : 'Verify Aadhaar'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
 
-              <DigiLockerConfirmationCard
-                personalDetailsSaved={Boolean(meUser?.personalDetailsCompletedAt)}
-                personalSummary={
-                  meUser?.fullName
-                    ? `${meUser.fullName}${meUser.city ? `, ${meUser.city}` : ''}`
-                    : undefined
-                }
-                educationSaved={Boolean(meUser?.educationCompletedAt)}
-                educationSummary={
-                  meUser?.workerType
-                    ? `${meUser.workerType}${meUser.highestQualification ? ` · ${meUser.highestQualification}` : ''}`
-                    : undefined
-                }
-                retrievedCount={retrievedDocRecords.length || retrievedDocs.length}
-                missingCount={missingCategories.length}
-                kycStatus={kycStatus}
-                busy={submitBusy}
-                message={submitMessage}
-                error={submitError}
-                onConfirmSubmit={() => {
-                  setSubmitBusy(true);
-                  setSubmitError(null);
-                  setSubmitMessage(null);
-                  void withAuthRetry(() =>
-                    http.request<{ message: string }>('/api/v1/kyc/verification/submit', {
-                      method: 'POST',
-                      body: JSON.stringify({}),
-                    }),
-                  )
-                    .then((res) => setSubmitMessage(res.message))
-                    .catch((err) =>
-                      setSubmitError(
-                        err instanceof Error ? err.message : 'Could not submit verification.',
-                      ),
+              {showSection('payout') && (
+                <View style={[mobileStyles.card, { gap: 12 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>PAN verification</Text>
+                  <Text style={MOBILE_TYPOGRAPHY.muted}>
+                    Enter your 10-character PAN exactly as issued (letters and digits, uppercase).
+                  </Text>
+                  {panError && (
+                    <Text
+                      style={mobileStyles.errorText}
+                      accessibilityLabel={`PAN error: ${panError}`}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {panError}
+                    </Text>
+                  )}
+                  {panSuccess && (
+                    <Text
+                      style={mobileStyles.successText}
+                      accessibilityLabel={panSuccess}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {panSuccess}
+                    </Text>
+                  )}
+                  <Controller
+                    control={panForm.control}
+                    name="pan"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={(text) => onChange(text.toUpperCase())}
+                        onBlur={onBlur}
+                        placeholder="PAN number (e.g. ABCDE1234F)"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        autoCapitalize="characters"
+                        autoCorrect={false}
+                        maxLength={10}
+                        returnKeyType="done"
+                        editable={!panBusy}
+                        accessibilityLabel="PAN number"
+                        style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
+                        onSubmitEditing={panForm.handleSubmit(handleVerifyPan)}
+                      />
+                    )}
+                  />
+                  {panValueError && (
+                    <Text style={mobileStyles.errorText} accessibilityLabel={panValueError}>
+                      {panValueError}
+                    </Text>
+                  )}
+                  <Pressable
+                    onPress={panForm.handleSubmit(handleVerifyPan)}
+                    disabled={panBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Verify PAN"
+                    accessibilityState={{ disabled: panBusy }}
+                    style={[
+                      mobileStyles.buttonBase,
+                      mobileStyles.primaryButton,
+                      panBusy && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Text style={mobileStyles.buttonTextLight}>
+                      {panBusy ? 'Verifying...' : 'Verify PAN'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {showSection('payout') && (
+                <View style={[mobileStyles.card, { gap: 12 }]}>
+                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>UPI account verification</Text>
+                  <Text style={MOBILE_TYPOGRAPHY.muted}>
+                    Enter your UPI VPA (e.g. yourname@okaxis). Rozora sends a penny-drop to confirm
+                    the account belongs to you — the result below comes only from the provider.
+                  </Text>
+                  {upiError && (
+                    <Text
+                      style={mobileStyles.errorText}
+                      accessibilityLabel={`UPI error: ${upiError}`}
+                      accessibilityLiveRegion="polite"
+                    >
+                      {upiError}
+                    </Text>
+                  )}
+                  {upiResult && (
+                    <View style={{ gap: 6 }}>
+                      <Text
+                        style={[
+                          upiResult.kycStatus === 'VERIFIED'
+                            ? mobileStyles.successText
+                            : mobileStyles.errorText,
+                          MOBILE_TYPOGRAPHY.tabular,
+                        ]}
+                        accessibilityLabel={`UPI result: verified ${upiResult.verified}, name match score ${upiResult.nameMatchScore}, KYC status ${upiResult.kycStatus}`}
+                        accessibilityLiveRegion="polite"
+                      >
+                        {upiResult.kycStatus === 'VERIFIED'
+                          ? 'UPI verified — KYC complete. You can claim shifts and receive payouts.'
+                          : 'UPI check complete — KYC is still in progress. Complete Aadhaar OKYC, PAN, and a matching UPI name (score 80+) to finish, or wait for manual review.'}
+                      </Text>
+                      <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                        Registered name: {upiResult.registeredName}
+                      </Text>
+                      <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                        Name match: {upiResult.nameMatchScore}%
+                      </Text>
+                      <Text style={[MOBILE_TYPOGRAPHY.muted, MOBILE_TYPOGRAPHY.tabular]}>
+                        KYC status: {upiResult.kycStatus}
+                      </Text>
+                    </View>
+                  )}
+                  <Controller
+                    control={upiForm.control}
+                    name="upiVpa"
+                    render={({ field: { onChange, onBlur, value } }) => (
+                      <TextInput
+                        value={value}
+                        onChangeText={onChange}
+                        onBlur={onBlur}
+                        placeholder="UPI ID (e.g. worker@okaxis)"
+                        placeholderTextColor={ROZORA_COLORS.textMuted}
+                        autoCapitalize="none"
+                        autoCorrect={false}
+                        maxLength={100}
+                        returnKeyType="done"
+                        editable={!upiBusy}
+                        accessibilityLabel="UPI VPA"
+                        style={mobileStyles.input}
+                        onSubmitEditing={upiForm.handleSubmit(handleVerifyUpi)}
+                      />
+                    )}
+                  />
+                  {upiVpaError && (
+                    <Text style={mobileStyles.errorText} accessibilityLabel={upiVpaError}>
+                      {upiVpaError}
+                    </Text>
+                  )}
+                  <Pressable
+                    onPress={upiForm.handleSubmit(handleVerifyUpi)}
+                    disabled={upiBusy}
+                    accessibilityRole="button"
+                    accessibilityLabel="Verify UPI account"
+                    accessibilityState={{ disabled: upiBusy }}
+                    style={[
+                      mobileStyles.buttonBase,
+                      mobileStyles.primaryButton,
+                      upiBusy && { opacity: 0.55 },
+                    ]}
+                  >
+                    <Text style={mobileStyles.buttonTextLight}>
+                      {upiBusy ? 'Verifying...' : 'Verify UPI'}
+                    </Text>
+                  </Pressable>
+                </View>
+              )}
+
+              {showSection('confirm') && (
+                <DigiLockerConfirmationCard
+                  personalDetailsSaved={Boolean(meUser?.personalDetailsCompletedAt)}
+                  personalSummary={
+                    meUser?.fullName
+                      ? `${meUser.fullName}${meUser.city ? `, ${meUser.city}` : ''}`
+                      : undefined
+                  }
+                  educationSaved={Boolean(meUser?.educationCompletedAt)}
+                  educationSummary={
+                    meUser?.workerType
+                      ? `${meUser.workerType}${meUser.highestQualification ? ` · ${meUser.highestQualification}` : ''}`
+                      : undefined
+                  }
+                  retrievedCount={retrievedDocRecords.length || retrievedDocs.length}
+                  missingCount={missingCategories.length}
+                  kycStatus={kycStatus}
+                  busy={submitBusy}
+                  message={submitMessage}
+                  error={submitError}
+                  onConfirmSubmit={() => {
+                    setSubmitBusy(true);
+                    setSubmitError(null);
+                    setSubmitMessage(null);
+                    void withAuthRetry(() =>
+                      http.request<{ message: string }>('/api/v1/kyc/verification/submit', {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                      }),
                     )
-                    .finally(() => setSubmitBusy(false));
-                }}
-                onResubmit={() => {
-                  setSubmitBusy(true);
-                  setSubmitError(null);
-                  setSubmitMessage(null);
-                  void withAuthRetry(() =>
-                    http.request<{ message: string }>('/api/v1/kyc/verification/retry', {
-                      method: 'POST',
-                      body: JSON.stringify({}),
-                    }),
-                  )
-                    .then((res) => {
-                      setSubmitMessage(res.message);
-                      setKycStatus('PENDING');
-                    })
-                    .catch((err) =>
-                      setSubmitError(
-                        err instanceof Error ? err.message : 'Could not resubmit verification.',
-                      ),
+                      .then((res) => setSubmitMessage(res.message))
+                      .catch((err) =>
+                        setSubmitError(
+                          err instanceof Error ? err.message : 'Could not submit verification.',
+                        ),
+                      )
+                      .finally(() => setSubmitBusy(false));
+                  }}
+                  onResubmit={() => {
+                    setSubmitBusy(true);
+                    setSubmitError(null);
+                    setSubmitMessage(null);
+                    void withAuthRetry(() =>
+                      http.request<{ message: string }>('/api/v1/kyc/verification/retry', {
+                        method: 'POST',
+                        body: JSON.stringify({}),
+                      }),
                     )
-                    .finally(() => setSubmitBusy(false));
-                }}
-                onGoBackEdit={() => {
-                  setShowPersonalForm(true);
-                  setSubmitError(null);
-                }}
-              />
+                      .then((res) => {
+                        setSubmitMessage(res.message);
+                        setKycStatus('PENDING');
+                      })
+                      .catch((err) =>
+                        setSubmitError(
+                          err instanceof Error ? err.message : 'Could not resubmit verification.',
+                        ),
+                      )
+                      .finally(() => setSubmitBusy(false));
+                  }}
+                  onGoBackEdit={() => {
+                    setShowPersonalForm(true);
+                    setSubmitError(null);
+                    if (activeSection !== 'all') {
+                      router.push({ pathname: '/(tabs)/kyc', params: { section: 'personal' } });
+                    }
+                  }}
+                />
+              )}
             </>
           )}
         </ScrollView>
