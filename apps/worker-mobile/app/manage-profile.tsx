@@ -193,11 +193,6 @@ export default function ManageProfileScreen() {
             onPress={() => router.push('/(tabs)/attendance')}
           />
           <MenuRow
-            icon="🔔"
-            title="Notifications"
-            onPress={() => router.push('/(tabs)/notifications')}
-          />
-          <MenuRow
             icon="🧾"
             title="Attendance History"
             onPress={() => router.push('/(tabs)/attendance-history')}

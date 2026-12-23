@@ -235,75 +235,122 @@ function FloatingPillTabBar({ state, navigation }: FloatingPillTabBarProps) {
   );
 }
 
-function HeaderDocumentsButton() {
+function HeaderRightActions() {
   const router = useRouter();
   return (
-    <Pressable
-      onPress={() => router.push('/manage-profile')}
-      accessibilityRole="button"
-      accessibilityLabel="Open Manage Profile and Document Verification menu"
-      style={({ pressed }) => ({
-        marginRight: 14,
-        minWidth: MOBILE_TOUCH_TARGET_DP,
-        minHeight: MOBILE_TOUCH_TARGET_DP,
-        alignItems: 'center',
-        justifyContent: 'center',
-        opacity: pressed ? 0.65 : 1,
-      })}
-    >
-      {/* Crisp outline ID-card icon (person on left + two detail lines on right) */}
-      <View
-        style={{
-          width: 28,
-          height: 20,
-          borderRadius: 4,
-          borderWidth: 2,
-          borderColor: '#FFFFFF',
-          flexDirection: 'row',
+    <View style={{ flexDirection: 'row', alignItems: 'center', marginRight: 8, gap: 2 }}>
+      <Pressable
+        onPress={() => router.push('/(tabs)/notifications')}
+        accessibilityRole="button"
+        accessibilityLabel="Open Notifications"
+        style={({ pressed }) => ({
+          minWidth: MOBILE_TOUCH_TARGET_DP,
+          minHeight: MOBILE_TOUCH_TARGET_DP,
           alignItems: 'center',
-          justifyContent: 'space-between',
-          paddingHorizontal: 4,
-        }}
+          justifyContent: 'center',
+          opacity: pressed ? 0.65 : 1,
+        })}
       >
-        <View style={{ alignItems: 'center', gap: 1.5 }}>
+        {/* Crisp outline bell icon */}
+        <View style={{ width: 20, height: 22, alignItems: 'center', justifyContent: 'center' }}>
+          <View
+            style={{
+              width: 14,
+              height: 13,
+              borderTopLeftRadius: 7,
+              borderTopRightRadius: 7,
+              borderWidth: 2,
+              borderBottomWidth: 0,
+              borderColor: '#FFFFFF',
+            }}
+          />
+          <View
+            style={{
+              width: 18,
+              height: 2,
+              borderRadius: 1,
+              backgroundColor: '#FFFFFF',
+            }}
+          />
           <View
             style={{
               width: 5,
-              height: 5,
-              borderRadius: 2.5,
-              backgroundColor: '#FFFFFF',
-            }}
-          />
-          <View
-            style={{
-              width: 9,
-              height: 3.5,
-              borderTopLeftRadius: 3,
-              borderTopRightRadius: 3,
+              height: 2.5,
+              marginTop: 1.5,
+              borderBottomLeftRadius: 3,
+              borderBottomRightRadius: 3,
               backgroundColor: '#FFFFFF',
             }}
           />
         </View>
-        <View style={{ gap: 3 }}>
-          <View
-            style={{
-              width: 7,
-              height: 2,
-              borderRadius: 1,
-              backgroundColor: '#FFFFFF',
-            }}
-          />
-          <View
-            style={{
-              width: 7,
-              height: 2,
-              borderRadius: 1,
-              backgroundColor: '#FFFFFF',
-            }}
-          />
+      </Pressable>
+
+      <Pressable
+        onPress={() => router.push('/manage-profile')}
+        accessibilityRole="button"
+        accessibilityLabel="Open Manage Profile and Document Verification menu"
+        style={({ pressed }) => ({
+          minWidth: MOBILE_TOUCH_TARGET_DP,
+          minHeight: MOBILE_TOUCH_TARGET_DP,
+          alignItems: 'center',
+          justifyContent: 'center',
+          opacity: pressed ? 0.65 : 1,
+        })}
+      >
+        {/* Crisp outline ID-card icon (person on left + two detail lines on right) */}
+        <View
+          style={{
+            width: 28,
+            height: 20,
+            borderRadius: 4,
+            borderWidth: 2,
+            borderColor: '#FFFFFF',
+            flexDirection: 'row',
+            alignItems: 'center',
+            justifyContent: 'space-between',
+            paddingHorizontal: 4,
+          }}
+        >
+          <View style={{ alignItems: 'center', gap: 1.5 }}>
+            <View
+              style={{
+                width: 5,
+                height: 5,
+                borderRadius: 2.5,
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+            <View
+              style={{
+                width: 9,
+                height: 3.5,
+                borderTopLeftRadius: 3,
+                borderTopRightRadius: 3,
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+          </View>
+          <View style={{ gap: 3 }}>
+            <View
+              style={{
+                width: 7,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+            <View
+              style={{
+                width: 7,
+                height: 2,
+                borderRadius: 1,
+                backgroundColor: '#FFFFFF',
+              }}
+            />
+          </View>
         </View>
-      </View>
-    </Pressable>
+      </Pressable>
+    </View>
   );
 }
 
@@ -328,7 +375,7 @@ export default function WorkerTabsLayout() {
         options={{
           title: 'Rozora Worker',
           tabBarLabel: 'Shifts',
-          headerRight: () => <HeaderDocumentsButton />,
+          headerRight: () => <HeaderRightActions />,
         }}
       />
       <Tabs.Screen
