@@ -188,6 +188,16 @@ export default function ManageProfileScreen() {
         <Text style={styles.sectionHeading}>Settings</Text>
         <View style={styles.section}>
           <MenuRow
+            icon="📷"
+            title="Attendance Check-In"
+            onPress={() => router.push('/(tabs)/attendance')}
+          />
+          <MenuRow
+            icon="🔔"
+            title="Notifications"
+            onPress={() => router.push('/(tabs)/notifications')}
+          />
+          <MenuRow
             icon="🧾"
             title="Attendance History"
             onPress={() => router.push('/(tabs)/attendance-history')}

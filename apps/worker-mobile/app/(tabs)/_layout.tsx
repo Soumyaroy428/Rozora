@@ -1,32 +1,7 @@
 import { Tabs, useRouter } from 'expo-router';
-import { Pressable, Text, View } from 'react-native';
+import { Pressable, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { MOBILE_TOUCH_TARGET_DP, ROZORA_COLORS } from '../../src/theme';
-
-function TabBadgeIcon({ label, focused }: { label: string; focused: boolean }) {
-  return (
-    <View
-      style={{
-        width: 24,
-        height: 24,
-        borderRadius: 6,
-        alignItems: 'center',
-        justifyContent: 'center',
-        backgroundColor: focused ? ROZORA_COLORS.primaryLight : 'transparent',
-      }}
-    >
-      <Text
-        style={{
-          fontSize: 12,
-          fontWeight: '800',
-          color: focused ? ROZORA_COLORS.primary : ROZORA_COLORS.textMuted,
-        }}
-      >
-        {label}
-      </Text>
-    </View>
-  );
-}
 
 function HeaderDocumentsButton() {
   const router = useRouter();
@@ -110,23 +85,43 @@ export default function WorkerTabsLayout() {
         headerStyle: { backgroundColor: ROZORA_COLORS.primary },
         headerTintColor: '#FFFFFF',
         headerTitleStyle: { fontWeight: '700' },
-        tabBarActiveTintColor: ROZORA_COLORS.primary,
-        tabBarInactiveTintColor: ROZORA_COLORS.textMuted,
+        tabBarActiveTintColor: '#FFFFFF',
+        tabBarInactiveTintColor: '#A8AECB',
+        tabBarShowLabel: true,
         tabBarStyle: {
-          backgroundColor: ROZORA_COLORS.surface,
-          borderTopColor: ROZORA_COLORS.border,
+          position: 'absolute',
+          left: 16,
+          right: 16,
+          bottom: bottomInset + 8,
+          height: 58,
+          borderRadius: 30,
+          backgroundColor: '#24254B',
           borderTopWidth: 1,
-          height: 54 + bottomInset,
-          paddingTop: 6,
-          paddingBottom: bottomInset,
+          borderWidth: 1,
+          borderColor: 'rgba(255,255,255,0.18)',
+          borderTopColor: 'rgba(255,255,255,0.18)',
+          paddingBottom: 0,
+          paddingTop: 0,
+          paddingHorizontal: 8,
+          elevation: 8,
         },
         tabBarItemStyle: {
           minHeight: MOBILE_TOUCH_TARGET_DP,
-          minWidth: MOBILE_TOUCH_TARGET_DP,
+          justifyContent: 'center',
+          alignItems: 'center',
+          paddingVertical: 0,
         },
         tabBarLabelStyle: {
-          fontSize: 12,
-          fontWeight: '600',
+          fontSize: 13,
+          fontWeight: '700',
+          marginTop: 0,
+          marginBottom: 0,
+        },
+        tabBarIconStyle: {
+          display: 'none',
+        },
+        sceneStyle: {
+          paddingBottom: bottomInset + 76,
         },
       }}
     >
@@ -137,7 +132,6 @@ export default function WorkerTabsLayout() {
           tabBarLabel: 'Shifts',
           tabBarAccessibilityLabel: 'Shifts tab',
           headerRight: () => <HeaderDocumentsButton />,
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="S" focused={focused} />,
         }}
       />
       <Tabs.Screen
@@ -146,16 +140,13 @@ export default function WorkerTabsLayout() {
           title: 'My Shifts',
           tabBarLabel: 'My Shifts',
           tabBarAccessibilityLabel: 'My shifts tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="M" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="attendance"
         options={{
           title: 'Attendance Check-In',
-          tabBarLabel: 'Attendance',
-          tabBarAccessibilityLabel: 'Attendance tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="A" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -164,25 +155,20 @@ export default function WorkerTabsLayout() {
           title: 'Attendance History',
           tabBarLabel: 'History',
           tabBarAccessibilityLabel: 'Attendance history tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="H" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="earnings"
         options={{
           title: 'Earnings & Payouts',
-          tabBarLabel: 'Earnings',
-          tabBarAccessibilityLabel: 'Earnings tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="₹" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
         name="notifications"
         options={{
           title: 'Notifications',
-          tabBarLabel: 'Notifications',
-          tabBarAccessibilityLabel: 'Notifications tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="N" focused={focused} />,
+          href: null,
         }}
       />
       <Tabs.Screen
@@ -191,26 +177,20 @@ export default function WorkerTabsLayout() {
           title: 'My Profile',
           tabBarLabel: 'Profile',
           tabBarAccessibilityLabel: 'Profile tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="P" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="shifts/[id]"
         options={{
           title: 'Shift Details',
-          tabBarLabel: 'Details',
-          tabBarAccessibilityLabel: 'Shift details',
           href: null,
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="D" focused={focused} />,
         }}
       />
       <Tabs.Screen
         name="kyc"
         options={{
           title: 'KYC Verification',
-          tabBarLabel: 'KYC',
-          tabBarAccessibilityLabel: 'KYC tab',
-          tabBarIcon: ({ focused }) => <TabBadgeIcon label="K" focused={focused} />,
+          href: null,
         }}
       />
     </Tabs>
