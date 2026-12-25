@@ -243,6 +243,9 @@ export default function WorkerKycScreen() {
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   const [manualSubmittedRef, setManualSubmittedRef] = useState<string | null>(null);
+  const [manualVerificationStatus, setManualVerificationStatus] =
+    useState<WorkerVerificationStatus | null>(null);
+  const [manualRejectionReason, setManualRejectionReason] = useState<string | null>(null);
   const [, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
   const [, setAadhaarError] = useState<string | null>(null);
@@ -322,19 +325,40 @@ export default function WorkerKycScreen() {
     setError(null);
     setLoading(true);
     try {
-      const [meRes, dlRes] = await Promise.all([
+      const [meRes, dlRes, verRes] = await Promise.all([
         withAuthRetry(() => http.request<{ user: MeUser }>('/api/v1/me')),
         withAuthRetry(() =>
           http.request<{ available: boolean; mode: 'meripehchaan' | 'sandbox' | 'unconfigured' }>(
             '/api/v1/kyc/digilocker/status',
           ),
         ).catch(() => ({ available: false, mode: 'unconfigured' as const })),
+        withAuthRetry(() =>
+          http.request<{
+            verificationStatus: WorkerVerificationStatus;
+            verification: {
+              verificationReference: string;
+              verificationStatus: WorkerVerificationStatus;
+              rejectionReason?: string | null;
+            } | null;
+          }>('/api/v1/verifications/me'),
+        ).catch(() => null),
       ]);
       const user = meRes.user;
       setMeUser(user);
       setKycStatus(user.kycStatus);
       setDigilockerAvailable(dlRes.available);
       setDigilockerMode(dlRes.mode);
+      if (verRes) {
+        setManualVerificationStatus(verRes.verificationStatus);
+        setManualSubmittedRef(verRes.verification?.verificationReference ?? null);
+        setManualRejectionReason(verRes.verification?.rejectionReason ?? null);
+        if (
+          verRes.verification &&
+          (verRes.verificationStatus === 'PENDING' || verRes.verificationStatus === 'UNDER_REVIEW')
+        ) {
+          setManualIntroDone(true);
+        }
+      }
       if (user.personalDetailsCompletedAt) {
         setShowPersonalForm(false);
       }
@@ -843,7 +867,8 @@ export default function WorkerKycScreen() {
           {kycStatus && (
             <VerificationStatusCard
               status={
-                (manualSubmittedRef
+                manualVerificationStatus ??
+                ((manualSubmittedRef
                   ? 'PENDING'
                   : kycStatus === 'VERIFIED'
                     ? 'VERIFIED'
@@ -851,11 +876,14 @@ export default function WorkerKycScreen() {
                       ? 'REJECTED'
                       : meUser?.personalDetailsCompletedAt
                         ? 'PENDING'
-                        : 'NOT_STARTED') as WorkerVerificationStatus
+                        : 'NOT_STARTED') as WorkerVerificationStatus)
               }
               verificationReference={manualSubmittedRef}
+              rejectionReason={manualRejectionReason}
               onStartOrResubmit={() => {
                 setManualSubmittedRef(null);
+                setManualVerificationStatus(null);
+                setManualRejectionReason(null);
                 setManualIntroDone(false);
                 if (activeSection !== 'all') {
                   router.push({ pathname: '/(tabs)/kyc', params: { section: 'identity' } });
@@ -881,68 +909,59 @@ export default function WorkerKycScreen() {
               onSubmit={(payload: ManualSubmissionPayload) => {
                 setManualBusy(true);
                 setManualError(null);
-                void withAuthRetry(() =>
-                  http.request<{ verificationReference?: string; message?: string }>(
-                    '/api/v1/kyc/verification/submit',
-                    {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        note: `${payload.documentType} (${VERIFICATION_CONSENT_VERSION}) front=${payload.frontFileName}${payload.backFileName ? ` back=${payload.backFileName}` : ''}`,
-                      }),
-                    },
-                  ),
-                )
-                  .then((res) => {
-                    setManualSubmittedRef(
-                      res.verificationReference ??
-                        `VER-${meUser?.id?.slice(-8).toUpperCase() ?? 'PENDING'}`,
+                void (async () => {
+                  try {
+                    const frontUpload = await withAuthRetry(() =>
+                      http.request<{ objectKey: string; url: string; expiresAt: string }>(
+                        '/api/v1/kyc/documents/upload-url',
+                        {
+                          method: 'POST',
+                          body: JSON.stringify({ contentType: payload.frontFile.mimeType }),
+                        },
+                      ),
                     );
-                  })
-                  .catch((err) =>
+                    const secureDocumentReferences = [frontUpload.objectKey];
+                    if (payload.backFile) {
+                      const backUpload = await withAuthRetry(() =>
+                        http.request<{ objectKey: string; url: string; expiresAt: string }>(
+                          '/api/v1/kyc/documents/upload-url',
+                          {
+                            method: 'POST',
+                            body: JSON.stringify({ contentType: payload.backFile!.mimeType }),
+                          },
+                        ),
+                      );
+                      secureDocumentReferences.push(backUpload.objectKey);
+                    }
+                    const res = await withAuthRetry(() =>
+                      http.request<{
+                        verification: {
+                          verificationReference: string;
+                          verificationStatus: WorkerVerificationStatus;
+                        };
+                      }>('/api/v1/verifications/manual', {
+                        method: 'POST',
+                        body: JSON.stringify({
+                          documentType: payload.documentType,
+                          secureDocumentReferences,
+                          consentVersion: VERIFICATION_CONSENT_VERSION,
+                          consentGiven: true,
+                        }),
+                      }),
+                    );
+                    setManualSubmittedRef(res.verification.verificationReference);
+                    setManualVerificationStatus(res.verification.verificationStatus);
+                    setManualRejectionReason(null);
+                  } catch (err) {
                     setManualError(
                       err instanceof Error
                         ? err.message
                         : 'Could not submit documents for manual review.',
-                    ),
-                  )
-                  .finally(() => setManualBusy(false));
-              }}
-            />
-          )}
-
-          {showSection('identity') && manualIntroDone && kycStatus !== 'VERIFIED' && (
-            <ManualDocumentSubmissionCard
-              busy={manualBusy}
-              error={manualError}
-              submittedReference={manualSubmittedRef}
-              onSubmit={(payload: ManualSubmissionPayload) => {
-                setManualBusy(true);
-                setManualError(null);
-                void withAuthRetry(() =>
-                  http.request<{ verificationReference?: string; message?: string }>(
-                    '/api/v1/kyc/verification/submit',
-                    {
-                      method: 'POST',
-                      body: JSON.stringify({
-                        note: `${payload.documentType} (${VERIFICATION_CONSENT_VERSION}) front=${payload.frontFileName}${payload.backFileName ? ` back=${payload.backFileName}` : ''}`,
-                      }),
-                    },
-                  ),
-                )
-                  .then((res) => {
-                    setManualSubmittedRef(
-                      res.verificationReference ??
-                        `VER-${meUser?.id?.slice(-8).toUpperCase() ?? 'PENDING'}`,
                     );
-                  })
-                  .catch((err) =>
-                    setManualError(
-                      err instanceof Error
-                        ? err.message
-                        : 'Could not submit documents for manual review.',
-                    ),
-                  )
-                  .finally(() => setManualBusy(false));
+                  } finally {
+                    setManualBusy(false);
+                  }
+                })();
               }}
             />
           )}
