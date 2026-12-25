@@ -58,6 +58,7 @@ async function dispatchProviderPost(
       method: 'POST',
       headers: { 'Content-Type': 'application/json', ...headers },
       body: JSON.stringify(payload),
+      signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
     const reason = err instanceof Error ? err.message : 'Network error';
