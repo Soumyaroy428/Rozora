@@ -107,6 +107,21 @@ enum DocumentStatus {
   EXPIRED
 }
 
+enum VerificationMethod {
+  MANUAL
+  AADHAAR_OTP
+  DIGILOCKER
+}
+
+enum ManualVerificationStatus {
+  NOT_STARTED
+  PENDING
+  UNDER_REVIEW
+  VERIFIED
+  REJECTED
+  RESUBMISSION_REQUIRED
+}
+
 model User {
   id                   String    @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
   role                 UserRole
@@ -154,8 +169,10 @@ model User {
   disputesResolved   ShiftDispute[]             @relation("DisputeResolvedBy")
   referralsSent      WorkerReferral[]           @relation("ReferrerUser")
   referralReceived   WorkerReferral?            @relation("ReferredUser")
-  digilockerSessions DigiLockerConsentSession[] @relation("WorkerDigiLockerSessions")
-  workerDocuments    WorkerDocument[]           @relation("WorkerDocuments")
+  digilockerSessions    DigiLockerConsentSession[] @relation("WorkerDigiLockerSessions")
+  workerDocuments       WorkerDocument[]           @relation("WorkerDocuments")
+  identityVerifications IdentityVerification[]     @relation("WorkerIdentityVerifications")
+  reviewedVerifications IdentityVerification[]     @relation("AdminReviewedVerifications")
 
   @@map("users")
 }
@@ -425,4 +442,31 @@ model WorkerDocument {
 
   @@index([workerId, documentType], map: "idx_worker_documents_owner_type")
   @@map("worker_documents")
+}
+
+model IdentityVerification {
+  id                       String                   @id @default(dbgenerated("gen_random_uuid()")) @db.Uuid
+  workerId                 String                   @map("worker_id") @db.Uuid
+  verificationReference    String                   @unique @map("verification_reference") @db.VarChar(40)
+  verificationMethod       VerificationMethod       @default(MANUAL) @map("verification_method")
+  verificationStatus       ManualVerificationStatus @default(PENDING) @map("verification_status")
+  documentType             String                   @map("document_type") @db.VarChar(40)
+  secureDocumentReferences Json                     @default("[]") @map("secure_document_references")
+  consentVersion           String                   @map("consent_version") @db.VarChar(32)
+  consentTimestamp         DateTime                 @map("consent_timestamp") @db.Timestamptz()
+  submittedAt              DateTime                 @default(now()) @map("submitted_at") @db.Timestamptz()
+  reviewedAt               DateTime?                @map("reviewed_at") @db.Timestamptz()
+  reviewedById             String?                  @map("reviewed_by_id") @db.Uuid
+  rejectionReason          String?                  @map("rejection_reason") @db.VarChar(500)
+  internalNote             String?                  @map("internal_note") @db.VarChar(1000)
+  resubmissionRequired     Boolean                  @default(false) @map("resubmission_required")
+  createdAt                DateTime                 @default(now()) @map("created_at") @db.Timestamptz()
+  updatedAt                DateTime                 @updatedAt @map("updated_at") @db.Timestamptz()
+
+  worker     User  @relation("WorkerIdentityVerifications", fields: [workerId], references: [id])
+  reviewedBy User? @relation("AdminReviewedVerifications", fields: [reviewedById], references: [id])
+
+  @@index([workerId, createdAt(sort: Desc)], map: "idx_identity_verifications_worker")
+  @@index([verificationStatus, submittedAt(sort: Asc)], map: "idx_identity_verifications_status")
+  @@map("identity_verifications")
 }

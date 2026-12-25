@@ -17,6 +17,7 @@ import { registerKycRoutes } from './routes/kyc.js';
 import { registerProtectedRoutes } from './routes/me.js';
 import { registerShiftRoutes } from './routes/shifts.js';
 import { registerStoreRoutes } from './routes/stores.js';
+import { registerVerificationRoutes } from './routes/verifications.js';
 import { registerWalletRoutes } from './routes/wallet.js';
 import { registerWebhookRoutes } from './routes/webhooks.js';
 import { EscrowService } from './services/escrow-service.js';
@@ -42,7 +43,9 @@ import { OtpService } from './services/otp-service.js';
 import { SessionService } from './services/session-service.js';
 import { ShiftService } from './services/shift-service.js';
 import { StoreService } from './services/store-service.js';
+import { NotificationService } from './services/notification-service.js';
 import { StorageService } from './services/storage-service.js';
+import { VerificationService } from './services/verification-service.js';
 import { AttendanceService } from './services/attendance-service.js';
 
 export interface BuildAppOptions {
@@ -192,12 +195,15 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const discoveryService = new DiscoveryService(prisma);
   const bookingService = new BookingService(prisma, redis);
   const storageService = new StorageService();
+  const notificationService = new NotificationService(redis);
+  const verificationService = new VerificationService(prisma, storageService, notificationService);
   const geofenceService = new GeofenceService(prisma);
   const attendanceService = new AttendanceService(prisma, qrService, geofenceService);
   registerAuthRoutes(app, otpService, sessionService);
   registerAttendanceRoutes(app, storageService, attendanceService, sessionService);
   registerProtectedRoutes(app, prisma, sessionService);
   registerKycRoutes(app, kycService, sessionService);
+  registerVerificationRoutes(app, verificationService, sessionService, notificationService);
   registerWalletRoutes(app, escrowService, payinService, sessionService);
   registerStoreRoutes(app, storeService, qrService, sessionService);
   registerShiftRoutes(app, shiftService, discoveryService, sessionService);

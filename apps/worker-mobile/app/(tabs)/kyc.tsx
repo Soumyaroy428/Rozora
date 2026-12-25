@@ -36,6 +36,18 @@ import {
 } from '../../src/components/digilocker-document-review';
 import { DigiLockerMethodChooser } from '../../src/components/digilocker-method-chooser';
 import {
+  ManualDocumentSubmissionCard,
+  type ManualSubmissionPayload,
+} from '../../src/components/manual-document-submission-card';
+import {
+  VerificationStatusCard,
+  type WorkerVerificationStatus,
+} from '../../src/components/verification-status-card';
+import {
+  ManualVerificationIntro,
+  VERIFICATION_CONSENT_VERSION,
+} from '../../src/components/manual-verification-intro';
+import {
   DigiLockerRequestExplanation,
   type DigiLockerCategory,
 } from '../../src/components/digilocker-request-explanation';
@@ -226,6 +238,11 @@ export default function WorkerKycScreen() {
   const [submitBusy, setSubmitBusy] = useState(false);
   const [submitMessage, setSubmitMessage] = useState<string | null>(null);
   const [submitError, setSubmitError] = useState<string | null>(null);
+  const [manualConsentGiven, setManualConsentGiven] = useState(false);
+  const [manualIntroDone, setManualIntroDone] = useState(false);
+  const [manualBusy, setManualBusy] = useState(false);
+  const [manualError, setManualError] = useState<string | null>(null);
+  const [manualSubmittedRef, setManualSubmittedRef] = useState<string | null>(null);
   const [aadhaarBusy, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
   const [aadhaarError, setAadhaarError] = useState<string | null>(null);
@@ -825,6 +842,113 @@ export default function WorkerKycScreen() {
                 Status: Pending — the interactive induction module will be enabled here soon.
               </Text>
             </View>
+          )}
+
+          {kycStatus && (
+            <VerificationStatusCard
+              status={
+                (manualSubmittedRef
+                  ? 'PENDING'
+                  : kycStatus === 'VERIFIED'
+                    ? 'VERIFIED'
+                    : kycStatus === 'REJECTED'
+                      ? 'REJECTED'
+                      : meUser?.personalDetailsCompletedAt
+                        ? 'PENDING'
+                        : 'NOT_STARTED') as WorkerVerificationStatus
+              }
+              verificationReference={manualSubmittedRef}
+              onStartOrResubmit={() => {
+                setManualSubmittedRef(null);
+                setManualIntroDone(false);
+                if (activeSection !== 'all') {
+                  router.push({ pathname: '/(tabs)/kyc', params: { section: 'identity' } });
+                }
+              }}
+            />
+          )}
+
+          {showSection('identity') && !manualIntroDone && kycStatus !== 'VERIFIED' && (
+            <ManualVerificationIntro
+              consentGiven={manualConsentGiven}
+              onToggleConsent={() => setManualConsentGiven((prev) => !prev)}
+              onContinue={() => setManualIntroDone(true)}
+              onNeedHelp={() => router.push('/onboarding')}
+            />
+          )}
+
+          {showSection('identity') && manualIntroDone && kycStatus !== 'VERIFIED' && (
+            <ManualDocumentSubmissionCard
+              busy={manualBusy}
+              error={manualError}
+              submittedReference={manualSubmittedRef}
+              onSubmit={(payload: ManualSubmissionPayload) => {
+                setManualBusy(true);
+                setManualError(null);
+                void withAuthRetry(() =>
+                  http.request<{ verificationReference?: string; message?: string }>(
+                    '/api/v1/kyc/verification/submit',
+                    {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        note: `${payload.documentType} (${VERIFICATION_CONSENT_VERSION}) front=${payload.frontFileName}${payload.backFileName ? ` back=${payload.backFileName}` : ''}`,
+                      }),
+                    },
+                  ),
+                )
+                  .then((res) => {
+                    setManualSubmittedRef(
+                      res.verificationReference ??
+                        `VER-${meUser?.id?.slice(-8).toUpperCase() ?? 'PENDING'}`,
+                    );
+                  })
+                  .catch((err) =>
+                    setManualError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not submit documents for manual review.',
+                    ),
+                  )
+                  .finally(() => setManualBusy(false));
+              }}
+            />
+          )}
+
+          {showSection('identity') && manualIntroDone && kycStatus !== 'VERIFIED' && (
+            <ManualDocumentSubmissionCard
+              busy={manualBusy}
+              error={manualError}
+              submittedReference={manualSubmittedRef}
+              onSubmit={(payload: ManualSubmissionPayload) => {
+                setManualBusy(true);
+                setManualError(null);
+                void withAuthRetry(() =>
+                  http.request<{ verificationReference?: string; message?: string }>(
+                    '/api/v1/kyc/verification/submit',
+                    {
+                      method: 'POST',
+                      body: JSON.stringify({
+                        note: `${payload.documentType} (${VERIFICATION_CONSENT_VERSION}) front=${payload.frontFileName}${payload.backFileName ? ` back=${payload.backFileName}` : ''}`,
+                      }),
+                    },
+                  ),
+                )
+                  .then((res) => {
+                    setManualSubmittedRef(
+                      res.verificationReference ??
+                        `VER-${meUser?.id?.slice(-8).toUpperCase() ?? 'PENDING'}`,
+                    );
+                  })
+                  .catch((err) =>
+                    setManualError(
+                      err instanceof Error
+                        ? err.message
+                        : 'Could not submit documents for manual review.',
+                    ),
+                  )
+                  .finally(() => setManualBusy(false));
+              }}
+            />
           )}
 
           {kycStatus && kycStatus !== 'VERIFIED' && (
