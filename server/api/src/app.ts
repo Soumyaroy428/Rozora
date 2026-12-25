@@ -135,7 +135,9 @@ export async function buildApp(options: BuildAppOptions): Promise<{
       }
       const isAllowed =
         allowedOrigins.includes(origin) ||
-        /^https:\/\/rozora(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin) ||
+        /^https:\/\/(?:rozora|employer-web|admin-web|worker-web)(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(
+          origin,
+        ) ||
         (env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/i.test(origin));
       cb(null, isAllowed);
     },
