@@ -1,5 +1,16 @@
 import nodemailer, { type Transporter } from 'nodemailer';
+import { CircuitBreaker } from '../lib/circuit-breaker.js';
 import { AppError } from '../lib/errors.js';
+
+const providerBreakers = new Map<string, CircuitBreaker>();
+function getBreaker(provider: string): CircuitBreaker {
+  let breaker = providerBreakers.get(provider);
+  if (!breaker) {
+    breaker = new CircuitBreaker(provider, 5, 30_000);
+    providerBreakers.set(provider, breaker);
+  }
+  return breaker;
+}
 
 export interface OtpProvider {
   sendOtp(phone: string, otp: string): Promise<void>;
@@ -52,6 +63,9 @@ async function dispatchProviderPost(
   headers: Record<string, string>,
   payload: unknown,
 ): Promise<void> {
+  const breaker = getBreaker(provider);
+  breaker.assertCanRequest();
+
   let res: Response;
   try {
     res = await fetch(url, {
@@ -61,11 +75,15 @@ async function dispatchProviderPost(
       signal: AbortSignal.timeout(10_000),
     });
   } catch (err) {
+    breaker.recordFailure();
     const reason = err instanceof Error ? err.message : 'Network error';
     throw new AppError(502, 'OTP_DISPATCH_FAILED', `${provider} request failed: ${reason}`);
   }
 
   if (!res.ok) {
+    if (res.status >= 500 || res.status === 429) {
+      breaker.recordFailure();
+    }
     const detail = await readProviderErrorDetail(res);
     throw new AppError(
       502,
@@ -73,6 +91,8 @@ async function dispatchProviderPost(
       `${provider} OTP dispatch failed (HTTP ${res.status})${detail ? `: ${detail}` : ''}`,
     );
   }
+
+  breaker.recordSuccess();
 }
 
 /**
