@@ -8,6 +8,7 @@ import { Redis } from 'ioredis';
 import { ZodError } from 'zod';
 import { type ApiEnv } from './config/env.js';
 import { AppError } from './lib/errors.js';
+import { createGlobalRateLimitHook } from './lib/rate-limit.js';
 import { sendError } from './lib/response.js';
 import { BookingService } from './services/booking-service.js';
 import { registerAuthRoutes } from './routes/auth.js';
@@ -76,6 +77,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const redis = options.redis ?? new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 
   const app = Fastify({
+    trustProxy: env.NODE_ENV === 'production',
     connectionTimeout: 15_000,
     requestTimeout: 30_000,
     logger:
@@ -123,6 +125,13 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   });
 
   await app.register(helmet);
+  app.addHook(
+    'onRequest',
+    createGlobalRateLimitHook(redis, {
+      maxRequests: env.NODE_ENV === 'test' ? 1000 : 120,
+      windowSeconds: 60,
+    }),
+  );
   await app.register(compress, {
     global: true,
     encodings: ['br', 'gzip', 'deflate'],
