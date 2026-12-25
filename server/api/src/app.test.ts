@@ -94,4 +94,26 @@ describe('@rozora/api foundation', () => {
   it('fails fast on invalid env without throwing raw secrets', () => {
     expect(() => loadEnv({ DATABASE_URL: '' })).toThrow(/DATABASE_URL/);
   });
+
+  it('allows Rozora Vercel origins and rejects arbitrary third-party Vercel origins', async () => {
+    const allowed = await ctx.app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/health',
+      headers: {
+        origin: 'https://rozora-admin.vercel.app',
+        'access-control-request-method': 'GET',
+      },
+    });
+    expect(allowed.headers['access-control-allow-origin']).toBe('https://rozora-admin.vercel.app');
+
+    const blocked = await ctx.app.inject({
+      method: 'OPTIONS',
+      url: '/api/v1/health',
+      headers: {
+        origin: 'https://evil-attacker.vercel.app',
+        'access-control-request-method': 'GET',
+      },
+    });
+    expect(blocked.headers['access-control-allow-origin']).toBeUndefined();
+  });
 });

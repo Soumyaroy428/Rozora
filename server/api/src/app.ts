@@ -75,12 +75,22 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const redis = options.redis ?? new Redis(env.REDIS_URL, { maxRetriesPerRequest: 2 });
 
   const app = Fastify({
+    connectionTimeout: 15_000,
+    requestTimeout: 30_000,
     logger:
       options.logger === false
         ? false
         : {
             level: env.NODE_ENV === 'production' ? 'info' : 'debug',
-            redact: ['req.headers.authorization'],
+            redact: [
+              'req.headers.authorization',
+              'req.headers.cookie',
+              'res.headers["set-cookie"]',
+              '*.password',
+              '*.otp',
+              '*.pan',
+              '*.aadhaar',
+            ],
           },
     genReqId: (req) => {
       const incoming = req.headers['x-request-id'];
@@ -93,6 +103,22 @@ export async function buildApp(options: BuildAppOptions): Promise<{
 
   app.addHook('onSend', async (req, reply) => {
     reply.header('x-request-id', String(req.id));
+  });
+
+  app.addHook('onResponse', async (req, reply) => {
+    const durationMs = Math.round(reply.elapsedTime);
+    if (durationMs >= 1000) {
+      req.log.warn(
+        {
+          requestId: req.id,
+          method: req.method,
+          url: req.routeOptions.url ?? req.url,
+          statusCode: reply.statusCode,
+          durationMs,
+        },
+        'Slow API request',
+      );
+    }
   });
 
   await app.register(helmet);
@@ -109,8 +135,8 @@ export async function buildApp(options: BuildAppOptions): Promise<{
       }
       const isAllowed =
         allowedOrigins.includes(origin) ||
-        /^https:\/\/[a-z0-9-]+\.vercel\.app$/i.test(origin) ||
-        /^http:\/\/localhost:\d+$/i.test(origin);
+        /^https:\/\/rozora(?:-[a-z0-9-]+)?\.vercel\.app$/i.test(origin) ||
+        (env.NODE_ENV !== 'production' && /^http:\/\/localhost:\d+$/i.test(origin));
       cb(null, isAllowed);
     },
     methods: ['GET', 'HEAD', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
@@ -175,13 +201,13 @@ export async function buildApp(options: BuildAppOptions): Promise<{
     prisma,
     redis,
     otpProvider,
-    undefined,
+    env.OTP_PEPPER,
     options.emailOtpProvider ?? createEmailOtpProvider(env),
   );
   const kycService = new KycService(
     prisma,
     options.kycProvider ?? new SandboxKycProvider(),
-    undefined,
+    env.KYC_HASH_PEPPER,
     options.digilockerProvider ?? createDigiLockerProvider(env),
     redis,
     env.DIGILOCKER_REDIRECT_URI,
@@ -194,7 +220,7 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const shiftService = new ShiftService(prisma);
   const discoveryService = new DiscoveryService(prisma);
   const bookingService = new BookingService(prisma, redis);
-  const storageService = new StorageService();
+  const storageService = new StorageService({ signingSecret: env.STORAGE_SIGNING_SECRET });
   const notificationService = new NotificationService(redis);
   const verificationService = new VerificationService(prisma, storageService, notificationService);
   const geofenceService = new GeofenceService(prisma);

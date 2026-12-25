@@ -31,6 +31,7 @@ const envSchema = z.object({
   DIGILOCKER_API_BASE_URL: z.string().optional(),
   KYC_HASH_PEPPER: z.string().min(16).optional(),
   STORAGE_SIGNING_SECRET: z.string().min(16).optional(),
+  OTP_PEPPER: z.string().min(16).optional(),
 });
 
 export type ApiEnv = z.infer<typeof envSchema>;
@@ -51,6 +52,9 @@ export function loadEnv(overrides?: Partial<Record<string, string>>): ApiEnv {
     const missingSecrets: string[] = [];
     if (!parsed.data.KYC_HASH_PEPPER) missingSecrets.push('KYC_HASH_PEPPER');
     if (!parsed.data.STORAGE_SIGNING_SECRET) missingSecrets.push('STORAGE_SIGNING_SECRET');
+    if (!parsed.data.OTP_PEPPER) missingSecrets.push('OTP_PEPPER');
+    if (!parsed.data.CASHFREE_WEBHOOK_SECRET) missingSecrets.push('CASHFREE_WEBHOOK_SECRET');
+    if (!parsed.data.RAZORPAY_WEBHOOK_SECRET) missingSecrets.push('RAZORPAY_WEBHOOK_SECRET');
     if (missingSecrets.length > 0) {
       console.warn(
         `[security] Missing recommended production secrets: ${missingSecrets.join(', ')}. Using dev fallback until configured.`,
