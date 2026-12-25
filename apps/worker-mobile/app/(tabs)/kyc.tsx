@@ -243,10 +243,10 @@ export default function WorkerKycScreen() {
   const [manualBusy, setManualBusy] = useState(false);
   const [manualError, setManualError] = useState<string | null>(null);
   const [manualSubmittedRef, setManualSubmittedRef] = useState<string | null>(null);
-  const [aadhaarBusy, setAadhaarBusy] = useState(false);
+  const [, setAadhaarBusy] = useState(false);
   const [panBusy, setPanBusy] = useState(false);
-  const [aadhaarError, setAadhaarError] = useState<string | null>(null);
-  const [aadhaarSuccess, setAadhaarSuccess] = useState<string | null>(null);
+  const [, setAadhaarError] = useState<string | null>(null);
+  const [, setAadhaarSuccess] = useState<string | null>(null);
   const [panError, setPanError] = useState<string | null>(null);
   const [panSuccess, setPanSuccess] = useState<string | null>(null);
   const [upiBusy, setUpiBusy] = useState(false);
@@ -383,8 +383,7 @@ export default function WorkerKycScreen() {
     void loadStatus();
   }, [loadStatus]);
 
-  async function handleVerifyAadhaar(values: AadhaarFormValues) {
-    if (aadhaarBusy) return;
+  async function _handleVerifyAadhaar(values: AadhaarFormValues) {
     setAadhaarError(null);
     setAadhaarSuccess(null);
     setAadhaarBusy(true);
@@ -745,9 +744,6 @@ export default function WorkerKycScreen() {
   }
 
   const status = kycStatus ? STATUS_COPY[kycStatus] : null;
-  const aadhaarRefError = aadhaarForm.formState.errors.referenceId?.message;
-  const aadhaarNameError = aadhaarForm.formState.errors.fullName?.message;
-  const aadhaarDobError = aadhaarForm.formState.errors.dobYear?.message;
   const panValueError = panForm.formState.errors.pan?.message;
   const upiVpaError = upiForm.formState.errors.upiVpa?.message;
 
@@ -1554,125 +1550,6 @@ export default function WorkerKycScreen() {
                       </Pressable>
                     </View>
                   )}
-                </View>
-              )}
-
-              {showSection('identity') && (
-                <View style={[mobileStyles.card, { gap: 12 }]}>
-                  <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Aadhaar OKYC verification</Text>
-                  <Text style={MOBILE_TYPOGRAPHY.muted}>
-                    Enter the OKYC reference ID from your Aadhaar verification session (not your
-                    12-digit Aadhaar number), your full name, and birth year.
-                  </Text>
-                  {aadhaarError && (
-                    <Text
-                      style={mobileStyles.errorText}
-                      accessibilityLabel={`Aadhaar error: ${aadhaarError}`}
-                      accessibilityLiveRegion="polite"
-                    >
-                      {aadhaarError}
-                    </Text>
-                  )}
-                  {aadhaarSuccess && (
-                    <Text
-                      style={mobileStyles.successText}
-                      accessibilityLabel={aadhaarSuccess}
-                      accessibilityLiveRegion="polite"
-                    >
-                      {aadhaarSuccess}
-                    </Text>
-                  )}
-                  <Controller
-                    control={aadhaarForm.control}
-                    name="referenceId"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        placeholder="OKYC reference ID"
-                        placeholderTextColor={ROZORA_COLORS.textMuted}
-                        autoCapitalize="characters"
-                        autoCorrect={false}
-                        maxLength={128}
-                        returnKeyType="next"
-                        editable={!aadhaarBusy}
-                        accessibilityLabel="Aadhaar OKYC reference ID"
-                        style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                      />
-                    )}
-                  />
-                  {aadhaarRefError && (
-                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarRefError}>
-                      {aadhaarRefError}
-                    </Text>
-                  )}
-                  <Controller
-                    control={aadhaarForm.control}
-                    name="fullName"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        placeholder="Full name as on Aadhaar"
-                        placeholderTextColor={ROZORA_COLORS.textMuted}
-                        autoComplete="name"
-                        textContentType="name"
-                        maxLength={120}
-                        returnKeyType="next"
-                        editable={!aadhaarBusy}
-                        accessibilityLabel="Full name as on Aadhaar"
-                        style={mobileStyles.input}
-                      />
-                    )}
-                  />
-                  {aadhaarNameError && (
-                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarNameError}>
-                      {aadhaarNameError}
-                    </Text>
-                  )}
-                  <Controller
-                    control={aadhaarForm.control}
-                    name="dobYear"
-                    render={({ field: { onChange, onBlur, value } }) => (
-                      <TextInput
-                        value={value}
-                        onChangeText={onChange}
-                        onBlur={onBlur}
-                        placeholder="Birth year (e.g. 2002)"
-                        placeholderTextColor={ROZORA_COLORS.textMuted}
-                        keyboardType="number-pad"
-                        maxLength={4}
-                        returnKeyType="done"
-                        editable={!aadhaarBusy}
-                        accessibilityLabel="Birth year"
-                        style={[mobileStyles.input, MOBILE_TYPOGRAPHY.tabular]}
-                        onSubmitEditing={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
-                      />
-                    )}
-                  />
-                  {aadhaarDobError && (
-                    <Text style={mobileStyles.errorText} accessibilityLabel={aadhaarDobError}>
-                      {aadhaarDobError}
-                    </Text>
-                  )}
-                  <Pressable
-                    onPress={aadhaarForm.handleSubmit(handleVerifyAadhaar)}
-                    disabled={aadhaarBusy}
-                    accessibilityRole="button"
-                    accessibilityLabel="Verify Aadhaar OKYC"
-                    accessibilityState={{ disabled: aadhaarBusy }}
-                    style={[
-                      mobileStyles.buttonBase,
-                      mobileStyles.primaryButton,
-                      aadhaarBusy && { opacity: 0.55 },
-                    ]}
-                  >
-                    <Text style={mobileStyles.buttonTextLight}>
-                      {aadhaarBusy ? 'Verifying...' : 'Verify Aadhaar'}
-                    </Text>
-                  </Pressable>
                 </View>
               )}
 

@@ -1,3 +1,4 @@
+import * as DocumentPicker from 'expo-document-picker';
 import { useState } from 'react';
 import { ActivityIndicator, Pressable, StyleSheet, Text, TextInput, View } from 'react-native';
 import {
@@ -46,11 +47,23 @@ const DOC_TYPES: readonly DocTypeOption[] = [
   },
 ] as const;
 
+const ALLOWED_MIME_TYPES = ['image/jpeg', 'image/png', 'image/webp', 'application/pdf'];
+const MAX_FILE_BYTES = 5 * 1024 * 1024;
+
+export interface PickedDocumentFile {
+  name: string;
+  uri: string;
+  mimeType: string;
+  size?: number;
+}
+
 export interface ManualSubmissionPayload {
   documentType: ManualDocumentType;
   documentNumberRef?: string;
   frontFileName: string;
+  frontFile: PickedDocumentFile;
   backFileName?: string;
+  backFile?: PickedDocumentFile;
 }
 
 interface ManualDocumentSubmissionCardProps {
@@ -58,6 +71,13 @@ interface ManualDocumentSubmissionCardProps {
   error: string | null;
   submittedReference: string | null;
   onSubmit: (payload: ManualSubmissionPayload) => void;
+}
+
+function formatFileSize(bytes?: number): string {
+  if (!bytes || !Number.isFinite(bytes)) return '';
+  if (bytes < 1024) return `${bytes} B`;
+  if (bytes < 1024 * 1024) return `${Math.round(bytes / 1024)} KB`;
+  return `${(bytes / (1024 * 1024)).toFixed(2)} MB`;
 }
 
 export function ManualDocumentSubmissionCard({
@@ -68,32 +88,59 @@ export function ManualDocumentSubmissionCard({
 }: ManualDocumentSubmissionCardProps) {
   const [selectedType, setSelectedType] = useState<ManualDocumentType>('VOTER_ID');
   const [docNumber, setDocNumber] = useState('');
-  const [frontFileName, setFrontFileName] = useState('');
-  const [backFileName, setBackFileName] = useState('');
+  const [frontFile, setFrontFile] = useState<PickedDocumentFile | null>(null);
+  const [backFile, setBackFile] = useState<PickedDocumentFile | null>(null);
+  const [pickingSide, setPickingSide] = useState<'front' | 'back' | null>(null);
   const [localError, setLocalError] = useState<string | null>(null);
 
   const activeSpec = DOC_TYPES.find((item) => item.id === selectedType) ?? DOC_TYPES[0]!;
 
+  async function pickFile(side: 'front' | 'back') {
+    if (busy || pickingSide) return;
+    setLocalError(null);
+    setPickingSide(side);
+    try {
+      const result = await DocumentPicker.getDocumentAsync({
+        type: ALLOWED_MIME_TYPES,
+        copyToCacheDirectory: true,
+        multiple: false,
+      });
+      if (result.canceled || !result.assets?.[0]) {
+        return;
+      }
+      const asset = result.assets[0];
+      const mimeType = asset.mimeType ?? 'application/octet-stream';
+      if (!ALLOWED_MIME_TYPES.includes(mimeType)) {
+        setLocalError('Only JPG, PNG, WebP images or PDF files are allowed.');
+        return;
+      }
+      if (asset.size !== undefined && asset.size > MAX_FILE_BYTES) {
+        setLocalError('Selected file exceeds the 5 MB size limit.');
+        return;
+      }
+      const picked: PickedDocumentFile = {
+        name: asset.name,
+        uri: asset.uri,
+        mimeType,
+        size: asset.size,
+      };
+      if (side === 'front') setFrontFile(picked);
+      else setBackFile(picked);
+    } catch (err) {
+      setLocalError(err instanceof Error ? err.message : 'Could not open file picker.');
+    } finally {
+      setPickingSide(null);
+    }
+  }
+
   function handleValidateAndSubmit() {
     setLocalError(null);
-    const trimmedFront = frontFileName.trim();
-    const trimmedBack = backFileName.trim();
-    if (!trimmedFront) {
-      setLocalError(
-        'Please provide or select a front-side document file (JPG, PNG, WebP, or PDF).',
-      );
+    if (!frontFile) {
+      setLocalError('Please upload a front-side document image or PDF.');
       return;
     }
-    if (!/\.(jpe?g|png|webp|pdf)$/i.test(trimmedFront)) {
-      setLocalError('Front file must be a JPG, PNG, WebP, or PDF file.');
-      return;
-    }
-    if (activeSpec.backRequired && !trimmedBack) {
-      setLocalError(`Back-side file is required for ${activeSpec.label}.`);
-      return;
-    }
-    if (trimmedBack && !/\.(jpe?g|png|webp|pdf)$/i.test(trimmedBack)) {
-      setLocalError('Back file must be a JPG, PNG, WebP, or PDF file.');
+    if (activeSpec.backRequired && !backFile) {
+      setLocalError(`Please upload a back-side document image or PDF for ${activeSpec.label}.`);
       return;
     }
     const trimmedNum = docNumber.trim();
@@ -104,8 +151,9 @@ export function ManualDocumentSubmissionCard({
     onSubmit({
       documentType: selectedType,
       ...(trimmedNum ? { documentNumberRef: trimmedNum } : {}),
-      frontFileName: trimmedFront,
-      ...(trimmedBack ? { backFileName: trimmedBack } : {}),
+      frontFileName: frontFile.name,
+      frontFile,
+      ...(backFile ? { backFileName: backFile.name, backFile } : {}),
     });
   }
 
@@ -130,7 +178,7 @@ export function ManualDocumentSubmissionCard({
     <View style={[mobileStyles.card, styles.container]}>
       <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Manual Document Verification</Text>
       <Text style={styles.metaText}>
-        Supported formats: JPG, PNG, WebP, or PDF · max 5 MB per file.
+        Upload clear media or PDF files: JPG, PNG, WebP, or PDF · max 5 MB each.
       </Text>
 
       <Text style={styles.label}>Select identity document type</Text>
@@ -175,31 +223,81 @@ export function ManualDocumentSubmissionCard({
         accessibilityLabel="Optional document number"
       />
 
+      {/* Front-side media / PDF upload */}
       <Text style={styles.label}>Front-side file (required)</Text>
-      <TextInput
-        value={frontFileName}
-        onChangeText={setFrontFileName}
-        placeholder="e.g. voter-id-front.jpg"
-        placeholderTextColor={ROZORA_COLORS.textMuted}
-        autoCapitalize="none"
-        editable={!busy}
-        style={mobileStyles.input}
-        accessibilityLabel="Front-side document file name"
-      />
+      {frontFile ? (
+        <View style={styles.fileCard}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.fileName} numberOfLines={1}>
+              {frontFile.name}
+            </Text>
+            <Text style={styles.metaText}>
+              {frontFile.mimeType}
+              {frontFile.size ? ` · ${formatFileSize(frontFile.size)}` : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => void pickFile('front')}
+            disabled={busy}
+            style={styles.changeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Change front-side file"
+          >
+            <Text style={styles.changeBtnText}>Change</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => void pickFile('front')}
+          disabled={busy || pickingSide !== null}
+          accessibilityRole="button"
+          accessibilityLabel="Upload front-side image or PDF"
+          style={styles.uploadBtn}
+        >
+          <Text style={styles.uploadBtnText}>
+            {pickingSide === 'front' ? 'Opening picker...' : 'Upload Front (Image / PDF)'}
+          </Text>
+        </Pressable>
+      )}
 
+      {/* Back-side media / PDF upload */}
       <Text style={styles.label}>
         Back-side file ({activeSpec.backRequired ? 'required' : 'optional'})
       </Text>
-      <TextInput
-        value={backFileName}
-        onChangeText={setBackFileName}
-        placeholder="e.g. voter-id-back.jpg"
-        placeholderTextColor={ROZORA_COLORS.textMuted}
-        autoCapitalize="none"
-        editable={!busy}
-        style={mobileStyles.input}
-        accessibilityLabel="Back-side document file name"
-      />
+      {backFile ? (
+        <View style={styles.fileCard}>
+          <View style={{ flex: 1, gap: 2 }}>
+            <Text style={styles.fileName} numberOfLines={1}>
+              {backFile.name}
+            </Text>
+            <Text style={styles.metaText}>
+              {backFile.mimeType}
+              {backFile.size ? ` · ${formatFileSize(backFile.size)}` : ''}
+            </Text>
+          </View>
+          <Pressable
+            onPress={() => void pickFile('back')}
+            disabled={busy}
+            style={styles.changeBtn}
+            accessibilityRole="button"
+            accessibilityLabel="Change back-side file"
+          >
+            <Text style={styles.changeBtnText}>Change</Text>
+          </Pressable>
+        </View>
+      ) : (
+        <Pressable
+          onPress={() => void pickFile('back')}
+          disabled={busy || pickingSide !== null}
+          accessibilityRole="button"
+          accessibilityLabel="Upload back-side image or PDF"
+          style={styles.uploadBtn}
+        >
+          <Text style={styles.uploadBtnText}>
+            {pickingSide === 'back' ? 'Opening picker...' : 'Upload Back (Image / PDF)'}
+          </Text>
+        </Pressable>
+      )}
 
       {(localError || error) && (
         <Text style={mobileStyles.errorText} accessibilityLiveRegion="polite">
@@ -272,6 +370,50 @@ const styles = StyleSheet.create({
   chipTextSelected: {
     color: ROZORA_COLORS.primaryDark,
     fontWeight: '700',
+  },
+  uploadBtn: {
+    minHeight: MOBILE_TOUCH_TARGET_DP,
+    borderRadius: ROZORA_RADII.md,
+    borderWidth: 1.5,
+    borderStyle: 'dashed',
+    borderColor: ROZORA_COLORS.primary,
+    backgroundColor: ROZORA_COLORS.primaryLight,
+    alignItems: 'center',
+    justifyContent: 'center',
+    paddingHorizontal: 14,
+  },
+  uploadBtnText: {
+    color: ROZORA_COLORS.primaryDark,
+    fontSize: 14,
+    fontWeight: '700',
+  },
+  fileCard: {
+    flexDirection: 'row',
+    alignItems: 'center',
+    gap: 10,
+    borderWidth: 1,
+    borderColor: ROZORA_COLORS.border,
+    borderRadius: ROZORA_RADII.md,
+    backgroundColor: ROZORA_COLORS.background,
+    paddingHorizontal: 12,
+    paddingVertical: 10,
+  },
+  fileName: {
+    fontSize: 14,
+    fontWeight: '700',
+    color: ROZORA_COLORS.text,
+  },
+  changeBtn: {
+    paddingHorizontal: 10,
+    paddingVertical: 6,
+    borderRadius: ROZORA_RADII.sm,
+    borderWidth: 1,
+    borderColor: ROZORA_COLORS.primary,
+  },
+  changeBtnText: {
+    fontSize: 12,
+    fontWeight: '700',
+    color: ROZORA_COLORS.primary,
   },
   refBox: {
     borderWidth: 1,

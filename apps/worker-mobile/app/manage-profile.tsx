@@ -157,7 +157,7 @@ export default function ManageProfileScreen() {
           />
           <MenuRow
             icon="🛡"
-            title="KYC Verification (Aadhaar)"
+            title="Manual Identity Verification"
             badge={kycBadge}
             onPress={() =>
               router.push({ pathname: '/(tabs)/kyc', params: { section: 'identity' } })
