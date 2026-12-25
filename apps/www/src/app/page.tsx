@@ -322,7 +322,10 @@ export default function LandingPage() {
         {/* ---------- Employers & Workers Split ---------- */}
         <section className="mx-auto max-w-7xl px-6 pb-20">
           <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
-            <div id="employers" className="rounded-2xl border border-[#115e59] bg-[#0f766e] p-8 sm:p-10 text-white">
+            <div
+              id="employers"
+              className="rounded-2xl border border-[#115e59] bg-[#0f766e] p-8 sm:p-10 text-white"
+            >
               <p className="text-xs font-semibold uppercase tracking-[0.16em] text-teal-100">
                 For Employers
               </p>
