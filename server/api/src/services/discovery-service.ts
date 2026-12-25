@@ -92,6 +92,7 @@ export class DiscoveryService {
           ${radiusMeters}::double precision
         )
       ORDER BY sh.start_time ASC, distance_m ASC
+      LIMIT 100
     `;
 
     let filtered = rows;

@@ -43,18 +43,24 @@ export default function AdminVerificationsPage() {
   const [items, setItems] = useState<AdminVerificationItem[]>([]);
   const [statusFilter, setStatusFilter] = useState<'' | ManualStatus>('PENDING');
   const [search, setSearch] = useState('');
+  const [debouncedSearch, setDebouncedSearch] = useState('');
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
   const [busyId, setBusyId] = useState<string | null>(null);
   const [reasons, setReasons] = useState<Record<string, string>>({});
   const [notes, setNotes] = useState<Record<string, string>>({});
 
+  useEffect(() => {
+    const timer = setTimeout(() => setDebouncedSearch(search), 300);
+    return () => clearTimeout(timer);
+  }, [search]);
+
   const loadQueue = useCallback(async () => {
     setLoading(true);
     setError(null);
     const params = new URLSearchParams();
     if (statusFilter) params.set('status', statusFilter);
-    if (search.trim()) params.set('search', search.trim());
+    if (debouncedSearch.trim()) params.set('search', debouncedSearch.trim());
     const qs = params.toString();
     try {
       const res = await adminRequest<{ verifications: AdminVerificationItem[] }>(
@@ -66,7 +72,7 @@ export default function AdminVerificationsPage() {
     } finally {
       setLoading(false);
     }
-  }, [search, statusFilter]);
+  }, [debouncedSearch, statusFilter]);
 
   useEffect(() => {
     void loadQueue();

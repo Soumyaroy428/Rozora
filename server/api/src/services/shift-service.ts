@@ -128,6 +128,7 @@ export class ShiftService {
     const shifts = await this.prisma.shift.findMany({
       where: { store: { employerId } },
       orderBy: { startTime: 'desc' },
+      take: 100,
     });
     return shifts.map(mapShift);
   }
