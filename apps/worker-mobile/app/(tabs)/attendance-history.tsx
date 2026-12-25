@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
+import { EmptyStateCard, SkeletonList } from '../../src/components/skeleton-card';
 import { clearSessionTokens, getAccessToken, refreshSession } from '../../src/lib/auth';
 import { notifySessionInvalidated } from '../../src/lib/session';
 import { MOBILE_TYPOGRAPHY, mobileStyles, ROZORA_COLORS } from '../../src/theme';
@@ -167,10 +168,7 @@ export default function AttendanceHistoryScreen() {
         </Text>
 
         {loading && history.length === 0 && (
-          <ActivityIndicator
-            color={ROZORA_COLORS.primary}
-            accessibilityLabel="Loading attendance history"
-          />
+          <SkeletonList count={3} label="Loading attendance history" />
         )}
 
         {error && (
@@ -241,16 +239,19 @@ export default function AttendanceHistoryScreen() {
         )}
 
         {!loading && !error && history.length === 0 && (
-          <Text style={mobileStyles.successText}>
-            No attendance yet. Once you check in to a shift, its server times will appear here.
-          </Text>
+          <EmptyStateCard
+            title="No attendance history yet"
+            body="Once you check in to a shift, your server-confirmed times will appear here."
+          />
         )}
 
         {!loading && !error && history.length > 0 && visibleHistory.length === 0 && (
-          <Text style={mobileStyles.successText}>
-            No {filter !== 'ALL' ? STATUS_LABEL[filter].toLowerCase() : ''} attendance right now.
-            Try All to see everything.
-          </Text>
+          <EmptyStateCard
+            title={`No ${filter !== 'ALL' ? STATUS_LABEL[filter].toLowerCase() : ''} attendance`}
+            body="Switch back to All to see your full attendance record."
+            actionLabel="Show All"
+            onAction={() => setFilter('ALL')}
+          />
         )}
 
         {visibleHistory.map((booking) => (

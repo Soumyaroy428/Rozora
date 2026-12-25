@@ -1,8 +1,9 @@
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useMemo, useState } from 'react';
-import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 import { ApiClientError, HttpClient } from '@rozora/api-client';
+import { EmptyStateCard, SkeletonList } from '../../src/components/skeleton-card';
 import { clearSessionTokens, getAccessToken, refreshSession } from '../../src/lib/auth';
 import { cancelBooking, describeCancelError } from '../../src/lib/cancelBooking';
 import { openDirections } from '../../src/lib/navigation';
@@ -208,12 +209,7 @@ export default function MyShiftsScreen() {
           Your claimed shifts, newest first. Pull down to refresh.
         </Text>
 
-        {loading && bookings.length === 0 && (
-          <ActivityIndicator
-            color={ROZORA_COLORS.primary}
-            accessibilityLabel="Loading your shifts"
-          />
-        )}
+        {loading && bookings.length === 0 && <SkeletonList count={3} label="Loading your shifts" />}
 
         {error && (
           <View style={{ gap: 8 }}>
@@ -293,16 +289,25 @@ export default function MyShiftsScreen() {
         )}
 
         {!loading && !error && bookings.length === 0 && (
-          <Text style={mobileStyles.successText}>
-            You haven&apos;t claimed any shifts yet. Browse Nearby shifts to find your first one.
-          </Text>
+          <EmptyStateCard
+            title="No shifts claimed yet"
+            body="Browse available employer shifts to claim your first shift."
+            actionLabel="Browse Shifts"
+            onAction={() => router.push('/(tabs)')}
+          />
         )}
 
         {!loading && !error && bookings.length > 0 && visibleBookings.length === 0 && (
-          <Text style={mobileStyles.successText}>
-            No {filter !== 'ALL' ? STATUS_LABEL[filter].toLowerCase() : ''} shifts right now.
-            {hasActiveFilter ? ' Try All to see everything.' : ''}
-          </Text>
+          <EmptyStateCard
+            title={`No ${filter !== 'ALL' ? STATUS_LABEL[filter].toLowerCase() : ''} shifts`}
+            body={
+              hasActiveFilter
+                ? 'Switch back to All to view all of your claimed shifts.'
+                : 'Your shifts will appear here.'
+            }
+            actionLabel={hasActiveFilter ? 'Show All' : undefined}
+            onAction={hasActiveFilter ? () => setFilter('ALL') : undefined}
+          />
         )}
 
         {visibleBookings.map((booking) => (
