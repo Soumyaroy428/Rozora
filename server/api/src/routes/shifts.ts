@@ -31,6 +31,20 @@ export function registerShiftRoutes(
     },
   );
 
+  app.get(
+    '/api/v1/shifts/open',
+    { preHandler: [requireAuth, requireRole('WORKER')] },
+    async (req, reply) => {
+      const shifts = await discoveryService.findNearbyShifts(req.user!.sub, {
+        lat: 22.5726,
+        lng: 88.432,
+        radiusKm: 500,
+        excludeClassConflicts: false,
+      });
+      return sendSuccess(req, reply, { shifts }, 200);
+    },
+  );
+
   app.post('/api/v1/shifts', { preHandler: employerOnly }, async (req, reply) => {
     const idempotencyKey = req.headers['idempotency-key'];
     if (typeof idempotencyKey !== 'string' || idempotencyKey.trim().length < 8) {

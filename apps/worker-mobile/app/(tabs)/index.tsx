@@ -1,4 +1,4 @@
-import { Link, useRouter } from 'expo-router';
+import { Link, useNavigation, useRouter } from 'expo-router';
 import { useCallback, useEffect, useRef, useState } from 'react';
 import { ActivityIndicator, Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -45,11 +45,6 @@ const KYC_BADGE: Record<MeUser['kycStatus'], { label: string; color: string }> =
   REJECTED: { label: 'KYC rejected', color: ROZORA_COLORS.danger },
 };
 
-function maskPhone(phone: string): string {
-  if (phone.length <= 4) return phone;
-  return `${phone.slice(0, 3)}••••${phone.slice(-4)}`;
-}
-
 /**
  * Worker home / dashboard (CP-61); feed extracted in CP-63.
  *
@@ -65,6 +60,7 @@ function maskPhone(phone: string): string {
  */
 export default function WorkerHomeScreen() {
   const router = useRouter();
+  const navigation = useNavigation();
   const [ready, setReady] = useState(false);
   const [networkError, setNetworkError] = useState(false);
   const [user, setUser] = useState<MeUser | null>(null);
@@ -173,10 +169,57 @@ export default function WorkerHomeScreen() {
     }
   }, [goToSignIn, locationState, radiusKm, excludeConflicts, selectedRole]);
 
+  const loadOpenShifts = useCallback(async () => {
+    setLoading(true);
+    try {
+      const res = await http.request<{ shifts: NearbyShiftDto[] }>('/api/v1/shifts/open');
+      setShifts(res.shifts);
+      setNetworkError(false);
+      setError(null);
+    } catch (err) {
+      if (err instanceof ApiClientError && err.status === 404) {
+        // Backend /open endpoint not yet deployed; show honest Coming Soon state.
+        setShifts([]);
+        return;
+      }
+      if (err instanceof ApiClientError && err.status === 401 && !retryAttemptedRef.current) {
+        retryAttemptedRef.current = true;
+        const refreshed = await refreshSession();
+        if (refreshed) {
+          http.setToken(refreshed.accessToken);
+          try {
+            const res = await http.request<{ shifts: NearbyShiftDto[] }>('/api/v1/shifts/open');
+            setShifts(res.shifts);
+            setNetworkError(false);
+            return;
+          } catch {
+            // Fall through below
+          }
+        }
+        await goToSignIn();
+        return;
+      }
+      setShifts([]);
+    } finally {
+      setLoading(false);
+    }
+  }, [goToSignIn]);
+
   useEffect(() => {
-    if (!ready || networkError || locationState.kind !== 'ready') return;
-    void loadNearbyShifts();
-  }, [ready, networkError, locationState.kind, loadNearbyShifts]);
+    if (!ready || networkError) return;
+    if (locationState.kind === 'ready') {
+      void loadNearbyShifts();
+    } else if (locationState.kind !== 'locating') {
+      void loadOpenShifts();
+    }
+  }, [ready, networkError, locationState.kind, loadNearbyShifts, loadOpenShifts]);
+
+  useEffect(() => {
+    const titleName = user?.fullName?.trim();
+    navigation.setOptions({
+      title: titleName ? `Hello, ${titleName}` : 'Rozora Worker',
+    });
+  }, [navigation, user?.fullName]);
 
   async function handleUseCurrentLocation() {
     setError(null);
@@ -276,7 +319,6 @@ export default function WorkerHomeScreen() {
   }
 
   const kycBadge = user ? KYC_BADGE[user.kycStatus] : null;
-  const greetingName = user?.fullName?.trim() ? user.fullName : 'Worker';
 
   // Role chips come from shifts already returned (no invented categories).
   // Sorting is client-side over those DTOs — the backend nearby endpoint has
@@ -302,19 +344,14 @@ export default function WorkerHomeScreen() {
         refreshControl={
           <RefreshControl
             refreshing={loading}
-            onRefresh={() => void loadNearbyShifts()}
+            onRefresh={() =>
+              void (locationState.kind === 'ready' ? loadNearbyShifts() : loadOpenShifts())
+            }
             colors={[ROZORA_COLORS.primary]}
             tintColor={ROZORA_COLORS.primary}
           />
         }
       >
-        <Text style={MOBILE_TYPOGRAPHY.heading}>Hello, {greetingName}</Text>
-        {user && (
-          <Text style={MOBILE_TYPOGRAPHY.muted}>
-            {maskPhone(user.phone)} • {user.role}
-          </Text>
-        )}
-
         {kycBadge && (
           <View style={[mobileStyles.card, { gap: 6 }]}>
             <View style={{ flexDirection: 'row', alignItems: 'center', gap: 10 }}>
@@ -376,26 +413,32 @@ export default function WorkerHomeScreen() {
             </Pressable>
           </Link>
 
-          {locationState.kind !== 'ready' ? (
-            <View style={[mobileStyles.card, { gap: 10 }]}>
-              <Text style={MOBILE_TYPOGRAPHY.cardTitle}>Nearby shifts near you</Text>
-              {locationState.kind === 'denied' ? (
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Location permission is off, so nearby shifts can&apos;t be loaded yet. Turn on
-                  location access for Rozora Worker in Settings, then tap below.
+          {locationState.kind !== 'ready' && visibleShifts.length === 0 ? (
+            <View
+              style={[mobileStyles.card, { gap: 12, alignItems: 'center', paddingVertical: 22 }]}
+            >
+              <Text style={{ fontSize: 32 }} accessibilityElementsHidden>
+                🕒
+              </Text>
+              <View
+                style={{
+                  backgroundColor: '#FFF1E6',
+                  borderRadius: 999,
+                  paddingHorizontal: 12,
+                  paddingVertical: 4,
+                }}
+              >
+                <Text style={{ color: '#D95B00', fontSize: 12, fontWeight: '800' }}>
+                  COMING SOON
                 </Text>
-              ) : locationState.kind === 'unavailable' ? (
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Your current location isn&apos;t available right now (services off or no
-                  position). Enable location services and try again.
-                </Text>
-              ) : (
-                <Text style={MOBILE_TYPOGRAPHY.muted}>
-                  Rozora uses your foreground location only when you tap below, to find verified
-                  shifts near you. It is never tracked continuously in the background, and the
-                  system permission prompt appears only after you tap.
-                </Text>
-              )}
+              </View>
+              <Text style={[MOBILE_TYPOGRAPHY.cardTitle, { textAlign: 'center' }]}>
+                No shifts available right now
+              </Text>
+              <Text style={[MOBILE_TYPOGRAPHY.muted, { textAlign: 'center', lineHeight: 20 }]}>
+                New employer shifts will appear here as soon as stores post them. Pull down to
+                refresh, or enable location to see shifts nearest to you.
+              </Text>
               <Pressable
                 onPress={() => void handleUseCurrentLocation()}
                 disabled={locationState.kind === 'locating'}
@@ -405,6 +448,7 @@ export default function WorkerHomeScreen() {
                 style={[
                   mobileStyles.buttonBase,
                   mobileStyles.primaryButton,
+                  { alignSelf: 'stretch' },
                   locationState.kind === 'locating' && { opacity: 0.55 },
                 ]}
               >
@@ -429,7 +473,9 @@ export default function WorkerHomeScreen() {
               onToggleConflicts={() => setExcludeConflicts((prev) => !prev)}
               onSelectSort={setSortKey}
               onClearFilters={handleClearFilters}
-              onRetry={() => void loadNearbyShifts()}
+              onRetry={() =>
+                void (locationState.kind === 'ready' ? loadNearbyShifts() : loadOpenShifts())
+              }
               onClaim={(shiftId) => void handleClaim(shiftId)}
               onViewDetails={(shift) =>
                 router.push({
