@@ -1,4 +1,5 @@
 import { randomUUID } from 'node:crypto';
+import compress from '@fastify/compress';
 import cors from '@fastify/cors';
 import helmet from '@fastify/helmet';
 import { createPrismaClient, type PrismaClient } from '@rozora/db';
@@ -122,6 +123,11 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   });
 
   await app.register(helmet);
+  await app.register(compress, {
+    global: true,
+    encodings: ['br', 'gzip', 'deflate'],
+    threshold: 1024,
+  });
 
   const allowedOrigins = env.SOCKET_CORS_ORIGINS.split(',')
     .map((origin) => origin.trim())
@@ -219,8 +225,8 @@ export async function buildApp(options: BuildAppOptions): Promise<{
   const payoutService = new PayoutService(prisma, redis);
   const storeService = new StoreService(prisma);
   const qrService = new QrService(prisma, redis);
-  const shiftService = new ShiftService(prisma);
-  const discoveryService = new DiscoveryService(prisma);
+  const shiftService = new ShiftService(prisma, redis);
+  const discoveryService = new DiscoveryService(prisma, redis);
   const bookingService = new BookingService(prisma, redis);
   const storageService = new StorageService({ signingSecret: env.STORAGE_SIGNING_SECRET });
   const notificationService = new NotificationService(redis);

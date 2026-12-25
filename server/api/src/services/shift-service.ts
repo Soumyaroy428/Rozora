@@ -1,7 +1,9 @@
 import { randomUUID } from 'node:crypto';
 import { type PrismaClient, type ShiftStatus } from '@rozora/db';
+import { type Redis } from 'ioredis';
 import { AppError } from '../lib/errors.js';
 import { assertStoreOwnership } from '../middleware/auth.js';
+import { OPEN_SHIFTS_CACHE_KEY } from './discovery-service.js';
 import { EscrowService } from './escrow-service.js';
 
 export interface ShiftDto {
@@ -61,8 +63,20 @@ function mapShift(s: {
 export class ShiftService {
   private readonly escrow: EscrowService;
 
-  constructor(private readonly prisma: PrismaClient) {
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly redis?: Redis,
+  ) {
     this.escrow = new EscrowService(prisma);
+  }
+
+  private async invalidateOpenShiftsCache(): Promise<void> {
+    if (!this.redis) return;
+    try {
+      await this.redis.del(OPEN_SHIFTS_CACHE_KEY);
+    } catch {
+      // Cache invalidation is best-effort; TTL bounds staleness
+    }
   }
 
   async publishShift(
@@ -121,6 +135,7 @@ export class ShiftService {
       },
     });
 
+    await this.invalidateOpenShiftsCache();
     return mapShift(created);
   }
 
@@ -161,6 +176,7 @@ export class ShiftService {
       },
     });
 
+    await this.invalidateOpenShiftsCache();
     return mapShift(updated);
   }
 
@@ -199,6 +215,7 @@ export class ShiftService {
       data: { status: 'CANCELLED' },
     });
 
+    await this.invalidateOpenShiftsCache();
     return mapShift(updated);
   }
 }

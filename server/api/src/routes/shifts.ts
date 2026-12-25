@@ -35,12 +35,7 @@ export function registerShiftRoutes(
     '/api/v1/shifts/open',
     { preHandler: [requireAuth, requireRole('WORKER')] },
     async (req, reply) => {
-      const shifts = await discoveryService.findNearbyShifts(req.user!.sub, {
-        lat: 22.5726,
-        lng: 88.432,
-        radiusKm: 500,
-        excludeClassConflicts: false,
-      });
+      const shifts = await discoveryService.findOpenShifts(req.user!.sub);
       return sendSuccess(req, reply, { shifts }, 200);
     },
   );

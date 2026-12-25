@@ -1,4 +1,8 @@
 import { type PrismaClient } from '@rozora/db';
+import { type Redis } from 'ioredis';
+
+export const OPEN_SHIFTS_CACHE_KEY = 'cache:shifts:open:v1';
+const OPEN_SHIFTS_CACHE_TTL_SEC = 45;
 
 export interface NearbyShiftDto {
   id: string;
@@ -45,7 +49,45 @@ function toIstDayAndMinute(date: Date): { dayOfWeek: number; minuteOfDay: number
 }
 
 export class DiscoveryService {
-  constructor(private readonly prisma: PrismaClient) {}
+  constructor(
+    private readonly prisma: PrismaClient,
+    private readonly redis?: Redis,
+  ) {}
+
+  async findOpenShifts(workerId: string): Promise<NearbyShiftDto[]> {
+    if (this.redis) {
+      try {
+        const cached = await this.redis.get(OPEN_SHIFTS_CACHE_KEY);
+        if (cached) {
+          return JSON.parse(cached) as NearbyShiftDto[];
+        }
+      } catch {
+        // Fallback to Postgres if Redis is temporarily unavailable
+      }
+    }
+
+    const shifts = await this.findNearbyShifts(workerId, {
+      lat: 22.5726,
+      lng: 88.432,
+      radiusKm: 500,
+      excludeClassConflicts: false,
+    });
+
+    if (this.redis) {
+      try {
+        await this.redis.set(
+          OPEN_SHIFTS_CACHE_KEY,
+          JSON.stringify(shifts),
+          'EX',
+          OPEN_SHIFTS_CACHE_TTL_SEC,
+        );
+      } catch {
+        // Caching is best-effort
+      }
+    }
+
+    return shifts;
+  }
 
   async findNearbyShifts(
     workerId: string,
