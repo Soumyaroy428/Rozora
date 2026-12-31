@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import * as Linking from 'expo-linking';
 import { useRouter } from 'expo-router';
 import { useCallback, useEffect, useState } from 'react';
 import { Controller, useForm } from 'react-hook-form';
@@ -450,6 +451,18 @@ export default function WorkerProfileScreen() {
                     title="Help & Support"
                     subtitle="Onboarding guide and assistance"
                     onPress={() => router.push('/onboarding')}
+                  />
+                  <ProfileMenuRow
+                    icon="🔒"
+                    title="Privacy & Data Deletion"
+                    subtitle="View policy or request account deletion"
+                    onPress={() => {
+                      const privacyUrl = process.env.EXPO_PUBLIC_PRIVACY_URL;
+                      const target = privacyUrl
+                        ? privacyUrl
+                        : 'mailto:rozora2026@gmail.com?subject=Privacy%20%2F%20Account%20Deletion%20-%20Rozora%20Student';
+                      void Linking.openURL(target);
+                    }}
                   />
                 </View>
 
