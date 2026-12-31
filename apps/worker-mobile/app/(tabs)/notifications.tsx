@@ -193,7 +193,7 @@ export default function NotificationsScreen() {
             <Text style={mobileStyles.successText}>Push alerts allowed on this device.</Text>
           ) : pushState === 'denied' ? (
             <Text style={mobileStyles.errorText}>
-              Push permission is off. Enable Notifications for Rozora Worker in Settings to receive
+              Push permission is off. Enable Notifications for Rozora Student in Settings to receive
               alerts.
             </Text>
           ) : pushState === 'error' ? (

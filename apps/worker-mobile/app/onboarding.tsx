@@ -269,7 +269,7 @@ export default function WorkerOnboardingScreen() {
           }}
           disabled={saving}
           accessibilityRole="button"
-          accessibilityLabel={isLastStep ? 'Continue to Rozora Worker' : 'Next onboarding step'}
+          accessibilityLabel={isLastStep ? 'Continue to Rozora Student' : 'Next onboarding step'}
           style={[mobileStyles.buttonBase, mobileStyles.primaryButton, { flex: 2 }]}
         >
           <Text style={mobileStyles.buttonTextLight}>

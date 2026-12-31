@@ -254,7 +254,7 @@ export default function WorkerAttendanceScreen() {
         setGpsError(
           result.canAskAgain
             ? 'Location permission is required for check-in'
-            : 'Location permission is off. Enable it for Rozora Worker in Settings, then capture GPS again.',
+            : 'Location permission is off. Enable it for Rozora Student in Settings, then capture GPS again.',
         );
       } else if (result.kind === 'services-off') {
         setGpsError('Location services are off. Turn on device location, then capture GPS again.');
@@ -621,7 +621,7 @@ export default function WorkerAttendanceScreen() {
                   setScanError(
                     result.canAskAgain
                       ? 'Camera permission is required to scan the store QR code.'
-                      : 'Camera permission is off. Enable it for Rozora Worker in Settings, then try again.',
+                      : 'Camera permission is off. Enable it for Rozora Student in Settings, then try again.',
                   );
                   return;
                 }
@@ -726,7 +726,7 @@ export default function WorkerAttendanceScreen() {
                   setSelfieError(
                     result.canAskAgain
                       ? 'Camera permission is required to take your check-in selfie.'
-                      : 'Camera permission is off. Enable it for Rozora Worker in Settings, then try again.',
+                      : 'Camera permission is off. Enable it for Rozora Student in Settings, then try again.',
                   );
                   return;
                 }

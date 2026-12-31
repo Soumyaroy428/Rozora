@@ -451,8 +451,8 @@ export default function WorkerLandingScreen() {
           ))}
         </View>
         <Text style={styles.typesNote}>
-          Every shift is booked, verified and paid inside the Rozora Worker mobile app — download it
-          to see live openings near you.
+          Every shift is booked, verified and paid inside the Rozora Student mobile app — download
+          it to see live openings near you.
         </Text>
 
         {/* Employer strip */}

@@ -499,12 +499,12 @@ export default function WorkerSignInScreen() {
                 onPress={() => router.replace('/')}
                 disabled={busy}
                 accessibilityRole="button"
-                accessibilityLabel="Back to Rozora Worker landing page"
+                accessibilityLabel="Back to Rozora Student landing page"
                 accessibilityState={{ disabled: busy }}
                 style={[mobileStyles.buttonBase, { minHeight: MOBILE_TOUCH_TARGET_DP }]}
               >
                 <Text style={{ fontSize: 14, fontWeight: '600', color: ROZORA_COLORS.primary }}>
-                  ‹ Back to Rozora Worker overview
+                  ‹ Back to Rozora Student overview
                 </Text>
               </Pressable>
             </View>

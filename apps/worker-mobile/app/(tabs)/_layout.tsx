@@ -373,7 +373,7 @@ export default function WorkerTabsLayout() {
       <Tabs.Screen
         name="index"
         options={{
-          title: 'Rozora Worker',
+          title: 'Rozora Student',
           tabBarLabel: 'Shifts',
           headerRight: () => <HeaderRightActions />,
         }}

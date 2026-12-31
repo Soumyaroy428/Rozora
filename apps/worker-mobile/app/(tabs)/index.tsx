@@ -217,7 +217,7 @@ export default function WorkerHomeScreen() {
   useEffect(() => {
     const titleName = user?.fullName?.trim();
     navigation.setOptions({
-      title: titleName ? `Hello, ${titleName}` : 'Rozora Worker',
+      title: titleName ? `Hello, ${titleName}` : 'Rozora Student',
     });
   }, [navigation, user?.fullName]);
 
@@ -289,7 +289,7 @@ export default function WorkerHomeScreen() {
         style={[mobileStyles.safeArea, { paddingLeft: insets.left, paddingRight: insets.right }]}
       >
         <ScrollView contentContainerStyle={mobileStyles.scrollContent}>
-          <Text style={MOBILE_TYPOGRAPHY.heading}>Rozora Worker</Text>
+          <Text style={MOBILE_TYPOGRAPHY.heading}>Rozora Student</Text>
           <Text style={mobileStyles.errorText}>
             Could not reach the server. Your session is saved — check your connection and try again.
           </Text>

@@ -245,7 +245,7 @@ export default function WorkerProfileScreen() {
               <Text style={styles.avatarText}>{getInitials(user?.fullName)}</Text>
             </Pressable>
             <View style={{ flex: 1, gap: 2 }}>
-              <Text style={styles.heroName}>{user?.fullName || 'Rozora Worker'}</Text>
+              <Text style={styles.heroName}>{user?.fullName || 'Rozora Student'}</Text>
               <Text style={styles.heroSub}>
                 {formatRoleLabel(user?.role)} · {workerCode}
               </Text>
